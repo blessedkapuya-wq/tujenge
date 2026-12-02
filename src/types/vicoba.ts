@@ -125,6 +125,7 @@ export interface MobilePayment {
   maskedPhone: string;
   reference: string;
   status: 'confirmed' | 'adjusted' | 'reversed';
+  contributionWeekStartMs?: number;
   adjustedFromAmountTsh?: number;
   adjustmentReason?: string;
   adjustedByUid?: string;
@@ -308,24 +309,17 @@ export function getCurrentWeekWindow(from = new Date()): {
   endMs: number;
   sundayDateStr: string;
 } {
-  const d = new Date(from);
-  const day = d.getDay(); // 0 = Sun, 1 = Mon ... 6 = Sat
-  const diffToMonday = day === 0 ? -6 : 1 - day;
-  const monday = new Date(d);
-  monday.setHours(0, 0, 0, 0);
-  monday.setDate(d.getDate() + diffToMonday);
-
+  const eatOffsetMs = 3 * 60 * 60 * 1000;
+  const local = new Date(from.getTime() + eatOffsetMs);
+  const daysSinceMonday = (local.getUTCDay() + 6) % 7;
+  const monday = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() - daysSinceMonday));
   const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
-  sunday.setHours(23, 59, 59, 999);
-
+  sunday.setUTCDate(monday.getUTCDate() + 6);
   const sundayDateStr = sunday.toISOString().slice(0, 10);
-  const mondayStr = monday.toISOString().slice(5, 10);
-  const sundayShort = sundayDateStr.slice(5, 10);
   return {
-    weekLabel: `${mondayStr} to ${sundayShort}`,
-    startMs: monday.getTime(),
-    endMs: sunday.getTime(),
+    weekLabel: `${monday.toISOString().slice(5, 10)} to ${sundayDateStr.slice(5, 10)}`,
+    startMs: monday.getTime() - eatOffsetMs,
+    endMs: sunday.getTime() + 24 * 60 * 60 * 1000 - eatOffsetMs - 1,
     sundayDateStr,
   };
 }

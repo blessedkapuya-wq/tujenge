@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -16,6 +16,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useLang } from '../lib/i18n';
+import { currentRecords, subscribe } from '../lib/session';
 import { requestMemberLoan } from '../lib/vicobaService';
 import {
   GroupMeeting,
@@ -78,7 +79,9 @@ export default function MemberDashboard({
   const [loanSubmitted, setLoanSubmitted] = useState(false);
 
   const sundayInfo = getNextSundayInfo();
-  const weekWindow = useMemo(() => getCurrentWeekWindow(), []);
+  const [workspace, setWorkspace] = useState(currentRecords);
+  useEffect(() => subscribe(() => setWorkspace(currentRecords())), []);
+  const weekWindow = getCurrentWeekWindow();
   const sharePrice = group?.sharePriceTsh ?? 10000;
   const socialFundPrice = group?.socialFundTsh ?? 2000;
   const weeklyMinTsh = sharePrice + socialFundPrice;
@@ -91,7 +94,7 @@ export default function MemberDashboard({
     for (const p of payments) {
       if (p.status === 'reversed') continue;
       if (p.category !== 'weekly_contribution' && p.category !== 'shares') continue;
-      const ms = getTimestampMs(p.createdAt);
+      const ms = p.contributionWeekStartMs ?? getTimestampMs(p.createdAt);
       if (ms !== null && ms >= weekWindow.startMs && ms <= weekWindow.endMs) {
         totals[p.memberId] = (totals[p.memberId] || 0) + Number(p.amountTsh || 0);
         if (totals[p.memberId] >= weeklyMinTsh) {
@@ -238,12 +241,31 @@ export default function MemberDashboard({
   const myPaidThisWeekTsh = payments.reduce((sum, p) => {
     if (p.memberId !== currentMember.id || p.status === 'reversed') return sum;
     if (p.category !== 'weekly_contribution' && p.category !== 'shares') return sum;
-    const ms = getTimestampMs(p.createdAt);
+    const ms = p.contributionWeekStartMs ?? getTimestampMs(p.createdAt);
     if (ms !== null && ms >= weekWindow.startMs && ms <= weekWindow.endMs) {
       return sum + Number(p.amountTsh || 0);
     }
     return sum;
   }, 0);
+
+  const weeklyConfirmations = Object.entries(workspace)
+    .filter(([key, payment]) => key.startsWith('weekly_confirmations/') &&
+      payment.memberId === currentMember.id &&
+      (payment.contributionWeekStartMs ?? weekWindow.startMs) === weekWindow.startMs)
+    .map(([, payment]) => payment);
+  const pendingWeekly = weeklyConfirmations.some((payment) => payment.status !== 'returned');
+  const correction = weeklyConfirmations.find((payment) => payment.status === 'returned');
+  const dueTsh = Math.max(0, weeklyMinTsh - myPaidThisWeekTsh);
+  const sundayStatus = dueTsh === 0
+    ? t('Confirmed', 'Imethibitishwa')
+    : pendingWeekly
+      ? t('Awaiting verification', 'Inasubiri uthibitisho')
+      : correction
+        ? t('Correction needed', 'Inahitaji marekebisho')
+        : t('Due', 'Inadaiwa');
+  const deadline = new Intl.DateTimeFormat(t('en-TZ', 'sw-TZ'), {
+    weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Africa/Dar_es_Salaam',
+  }).format(weekWindow.endMs);
 
   const paymentNotifications = notifications
     .filter((n) => n.eventType === 'payment_received')
@@ -395,15 +417,15 @@ export default function MemberDashboard({
           <div className="flex items-center justify-between gap-4">
             <div>
               <div className="text-xs font-medium text-[#55635A]">
-                {myPaidThisWeekTsh >= weeklyMinTsh
-                  ? t('Paid this week (Sunday settled)', 'Umeshalipa wiki hii')
-                  : sundayInfo.isTodaySunday
-                    ? t('Due today (Sunday)', 'Malipo ni leo Jumapili')
-                    : t('Due this Sunday', 'Inatakiwa Jumapili hii')}
+                {t('This Sunday', 'Jumapili hii')} · {sundayStatus}
               </div>
               <div className="mt-1 font-mono text-2xl sm:text-3xl font-bold tabular-nums text-[#17231C]">
-                TSh {weeklyMinTsh.toLocaleString('en-US')}
+                {formatTsh(dueTsh)} {t('due', 'inadaiwa')}
               </div>
+              <p className="mt-1 text-xs text-[#55635A]">{deadline} · 23:59 EAT</p>
+              {dueTsh > 0 && !pendingWeekly && correction && (
+                <p className="mt-2 text-sm text-amber-800">{correction.reason}</p>
+              )}
               <div className="mt-1 text-xs text-[#55635A]">
                 {t(
                   `Late fine TSh ${sundayFineTsh.toLocaleString('en-US')} · Can pay above minimum`,

@@ -103,6 +103,7 @@ export default function MobileMoneyPayView({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pendingReference, setPendingReference] = useState('');
   const [receipt, setReceipt] = useState<{
     reference: string;
     broadcastMessage: string;
@@ -226,6 +227,10 @@ export default function MobileMoneyPayView({
       return;
     }
 
+    if (category === 'weekly_contribution' && !reference.trim()) {
+      setError(t('Enter the transaction reference from your confirmation SMS.', 'Weka namba ya muamala kutoka kwenye SMS ya uthibitisho.'));
+      return;
+    }
     setSubmitting(true);
     setError(null);
 
@@ -244,12 +249,13 @@ export default function MobileMoneyPayView({
         weeklySplitMode,
       });
 
-      setReceipt({
-        ...res,
-        amountTsh,
-        provider,
-        category,
-      });
+      if ('pending' in res) {
+        setPendingReference(res.reference);
+        setReceipt(null);
+      } else {
+        setPendingReference('');
+        setReceipt({ ...res, amountTsh, provider, category });
+      }
       setSmsText('');
       setReference('');
     } catch (err) {
@@ -608,7 +614,7 @@ export default function MobileMoneyPayView({
             {submitting ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                {t('Updating Hisa & Jamii & Notifying Members...', 'Inaongeza Hisa & Jamii na Kutuma Taarifa...')}
+                {t('Submitting payment…', 'Inawasilisha malipo…')}
               </>
             ) : (
               t('I have paid', 'Nimekwisha Lipa')
@@ -619,6 +625,11 @@ export default function MobileMoneyPayView({
 
         {/* Right Side: Immediate Result / Preview + Past Payments List (Sample Screen 2) */}
         <div className="lg:col-span-5 space-y-5">
+          {pendingReference && (
+            <p role="status" className="rounded-2xl border border-[#C6DFCF] bg-white p-5 text-sm text-[#165432]">
+              {t('Submitted for treasurer review. Your balances update after verification.', 'Imewasilishwa kwa mweka hazina. Salio litasasishwa baada ya uthibitisho.')} Ref: {pendingReference}
+            </p>
+          )}
           {receipt ? (
             <div className="rounded-2xl border border-[#C6DFCF] bg-white p-6 space-y-4 shadow-xs">
               <div className="flex items-center gap-2.5 text-[#165432]">

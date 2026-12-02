@@ -1,4 +1,5 @@
 import AccountSecurity from './components/AccountSecurity';
+import WeeklyConfirmations from './components/WeeklyConfirmations';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { User, onAuthStateChanged } from './lib/session';
 import {
@@ -161,7 +162,7 @@ export default function App() {
     return () => unsub();
   }, [isUserVerified]);
 
-  // Public member directory listener (no raw PII; visible to everyone)
+  // The workspace exposes member records to group members and admins.
   useEffect(() => {
     const membersQuery = query(
       collection(db, 'members'),
@@ -673,7 +674,6 @@ export default function App() {
           <PublicJoinView
             group={group}
             user={user}
-            members={members}
             currentMember={currentMember}
             shareUrl={shareUrl}
             onRequestSignIn={() => setSignInModalOpen(true)}
@@ -683,6 +683,9 @@ export default function App() {
           />
         )}
 
+        {user && (view === 'pay' || (view === 'admin' && isAdmin)) && (
+          <WeeklyConfirmations canVerify={isAdmin && view === 'admin'} />
+        )}
         {view === 'member' && (
           <MemberDashboard
             group={group}

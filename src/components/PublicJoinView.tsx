@@ -28,7 +28,6 @@ const FOUNDERS_HERO_IMG = '/src/assets/images/tujenge_founders_hero_179475877214
 interface PublicJoinViewProps {
   group: VicobaGroup | null;
   user: User | null;
-  members: MemberLedger[];
   currentMember: MemberLedger | null;
   shareUrl: string;
   onRequestSignIn: () => void;
@@ -40,7 +39,6 @@ interface PublicJoinViewProps {
 export default function PublicJoinView({
   group,
   user,
-  members,
   currentMember,
   shareUrl,
   onRequestSignIn,
@@ -80,7 +78,7 @@ export default function PublicJoinView({
   const sundayFine = group?.sundayFineTsh ?? 5000;
   const loanMultiplier = group?.loanMultiplier ?? 3;
   const interestRate = group?.interestRatePct ?? 10;
-  const nextSeq = group?.nextMemberSeq ?? 5;
+  const nextSeq = group?.nextMemberSeq ?? 1;
   const previewNextCode = `TUJ-${String(nextSeq).padStart(3, '0')}`;
 
   const handleCopyLink = async () => {
@@ -152,7 +150,7 @@ export default function PublicJoinView({
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
         <div className="lg:col-span-6 flex flex-col justify-center space-y-5">
           <div className="text-xs font-semibold text-[#165432]">
-            {t('Tujenge Hub VICOBA · Founded by 4 Women · Currency: TSH', 'Tujenge Hub VICOBA · Kikundi cha Wanawake · Fedha: TSH')}
+            {t('Founded by women who had visions', 'Ilianzishwa na wanawake waliokuwa na maono')}
           </div>
           <h1
             className="font-display font-bold tracking-tight text-[#17231C] leading-[1.12]"
@@ -280,7 +278,7 @@ export default function PublicJoinView({
         <div>
           <div className="text-xs text-[#55635A]">{t('Active Members', 'Wanachama Hai')}</div>
           <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#17231C]">
-            {group?.memberCount ?? 4} {t('Members', 'Wanachama')}
+            {group?.memberCount ?? 0} {t('Members', 'Wanachama')}
           </div>
           <button
             type="button"
@@ -608,92 +606,6 @@ export default function PublicJoinView({
         </div>
       </section>
 
-      {/* Group Members List — Visible to Everyone (Read-Only, No Admin Controls or Private PII) */}
-      <section className="rounded-2xl border border-[#E5DEC9] bg-white overflow-hidden shadow-xs">
-        <div className="px-5 py-4 border-b border-[#EFEAE0] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h2 className="font-display text-base font-bold text-[#17231C]">
-              {t('Tujenge Hub Member Directory', 'Orodha ya Wanachama wa Tujenge Hub')}
-            </h2>
-            <p className="text-xs text-[#55635A]">
-              {t(
-                'Transparent list of registered members and their Member Numbers. Admin controls remain restricted to the Treasurer & Chairperson.',
-                'Orodha ya wanachama wote na namba zao za uanachama. Udhibiti wa Msimamizi unabaki kwa viongozi pekee.'
-              )}
-            </p>
-          </div>
-          <span className="font-mono text-xs font-semibold tabular-nums text-[#165432]">
-            {members.length} {t('Members', 'Wanachama')}
-          </span>
-        </div>
-
-        {members.length === 0 ? (
-          <div className="p-6 text-center text-xs text-[#55635A]">
-            {t('Member list will appear once the group ledger initializes.', 'Orodha ya wanachama itaonekana punde.')}
-          </div>
-        ) : (
-          <>
-            <div className="md:hidden divide-y divide-[#EFEAE0]">
-              {members.map((m) => (
-                <div key={m.id} className="p-4 flex items-center justify-between gap-3 text-xs">
-                  <div>
-                    <div className="font-semibold text-[#17231C]">
-                      <span className="font-mono text-[#165432] mr-1.5">{m.memberNumber}</span>
-                      {m.fullName}
-                    </div>
-                    <div className="text-[11px] text-[#55635A]">
-                      {m.role === 'founder' ? t('Founding Member', 'Mwanzilishi') : t('Member', 'Mwanachama')} · {m.preferredNetwork}
-                    </div>
-                  </div>
-                  <div className="text-right font-mono tabular-nums shrink-0">
-                    <div className="font-semibold text-[#17231C]">{m.totalShares} {t('sh', 'hisa')}</div>
-                    <div className="text-[11px] text-[#165432]">{formatTsh(m.totalSavedTsh)}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[#EFEAE0] bg-[#FAF7F0] text-[11px] font-semibold text-[#55635A]">
-                    <th className="py-3 px-4">{t('Member No.', 'Namba')}</th>
-                    <th className="py-3 px-4">{t('Full Name', 'Jina Kamili')}</th>
-                    <th className="py-3 px-4">{t('Role', 'Wadhifa')}</th>
-                    <th className="py-3 px-4">{t('Network', 'Mtandao')}</th>
-                    <th className="py-3 px-4 text-right">{t('Hisa Shares', 'Idadi ya Hisa')}</th>
-                    <th className="py-3 px-4 text-right">{t('Total Hisa (TSH)', 'Jumla ya Hisa (TSH)')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#EFEAE0] text-xs">
-                  {members.map((m) => (
-                    <tr key={m.id} className="hover:bg-[#FAF7F0]/70">
-                      <td className="py-3 px-4 font-mono font-semibold text-[#165432] whitespace-nowrap">
-                        {m.memberNumber}
-                      </td>
-                      <td className="py-3 px-4 font-medium text-[#17231C] whitespace-nowrap">
-                        {m.fullName}
-                      </td>
-                      <td className="py-3 px-4 text-[#55635A] whitespace-nowrap">
-                        {m.role === 'founder' ? t('Founding Member', 'Mwanzilishi') : t('Member', 'Mwanachama')}
-                      </td>
-                      <td className="py-3 px-4 text-[#55635A] whitespace-nowrap">
-                        {m.preferredNetwork}
-                      </td>
-                      <td className="py-3 px-4 text-right font-mono font-semibold tabular-nums text-[#17231C]">
-                        {m.totalShares}
-                      </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums text-[#165432] whitespace-nowrap">
-                        {formatTsh(m.totalSavedTsh)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </section>
     </div>
   );
 }

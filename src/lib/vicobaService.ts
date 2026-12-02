@@ -59,7 +59,7 @@ export async function payWithMobileMoney(params: {
   newSocialFundTsh: number;
   hisaAddedTsh: number;
   jamiiAddedTsh: number;
-}> { const data=await api("/api/action",{action:"payWithMobileMoney",args:[params]}); await refresh(); return data.result; }
+} | { pending: true; reference: string }> { const data=await api("/api/action",{action:"payWithMobileMoney",args:[params]}); await refresh(); return data.result; }
 export async function requestMemberLoan(params: {
   member: MemberLedger;
   principalTsh: number;

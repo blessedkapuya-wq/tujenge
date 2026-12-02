@@ -217,8 +217,8 @@ export default function ResourcesView({
       num: '05',
       enTitle: 'Jamii Emergency Fund Solidarity',
       swTitle: 'Mfuko wa Dharura wa Jamii',
-      enBody: `The 2,000 TSH weekly Jamii contribution supports members during illness, bereavement, maternity, or family emergencies, with all payouts logged transparently.`,
-      swBody: `Mchango wa Jamii wa 2,000 TSH kila wiki husaidia wanachama wakati wa ugonjwa, msiba, uzazi, au dharura za kifamilia, huku kila malipo yakirekodiwa kwa uwazi.`,
+      enBody: `The TSh 2,000 weekly Jamii contribution supports members during illness, bereavement, maternity, or family emergencies. All payouts are recorded. In addition to the weekly contribution, every member must contribute TSh 5,000 when a VICOBA member loses a family member, falls ill, or has a celebration directly involving her.`,
+      swBody: `Mchango wa Jamii wa TSh 2,000 kwa wiki husaidia wanachama wakati wa ugonjwa, msiba, uzazi, au dharura za kifamilia. Malipo yote yanarekodiwa. Mbali na mchango wa kila wiki, kila mwanachama anatakiwa kuchangia TSh 5,000 pale mwanachama wa VICOBA anapofiwa na mwanafamilia, anapougua, au anapokuwa na sherehe inayomhusu moja kwa moja.`,
     },
     {
       num: '06',

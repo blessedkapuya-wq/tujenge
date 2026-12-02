@@ -1,5 +1,5 @@
 import {createOperations} from './operations';
-import {normalizeTzPhone,MOBILE_NETWORKS} from '../types/vicoba';
+import {getCurrentWeekWindow,normalizeTzPhone,MOBILE_NETWORKS} from '../types/vicoba';
 interface Env { DB:any; ASSETS:{fetch(request:Request):Promise<Response>} }
 const encoder=new TextEncoder();
 const ADMIN_EMAIL='blessedkapuya@gmail.com';
@@ -38,7 +38,7 @@ function rows(records:any,collection:string){return Object.entries(records).filt
 function string(value:any,max=4000){requireValue(typeof value==='string'&&value.length<=max,'Invalid text value.');return value.trim();}
 function amount(value:any,min=1,max=100000000){requireValue(typeof value==='number'&&Number.isSafeInteger(value)&&value>=min&&value<=max,'Enter a valid amount.');return value;}
 const memberActions=new Set(['joinVicobaGroup','fetchMemberPrivatePii','payWithMobileMoney','requestMemberLoan','ensureInitialGroupSeeded','sendMeetingReminderBroadcast']);
-const adminActions=new Set(['approvePendingLoan','declinePendingLoan','issueMemberLoan','addGroupDocument','deleteGroupDocument','addGroupMeeting','toggleMeetingStatus','applySundayFineToMember','sendSundayRollCallReminder','recordJamiiPayout','adjustOrReversePayment','relinkMemberPhoneAndUid']);
+const adminActions=new Set(['verifyWeeklyContribution','returnWeeklyContribution','approvePendingLoan','declinePendingLoan','issueMemberLoan','addGroupDocument','deleteGroupDocument','addGroupMeeting','toggleMeetingStatus','applySundayFineToMember','sendSundayRollCallReminder','recordJamiiPayout','adjustOrReversePayment','relinkMemberPhoneAndUid']);
 async function action(env:Env,user:any,body:any){
  const name=body.action;requireValue(memberActions.has(name)||adminActions.has(name),'Unknown operation.',404);requireValue(user,'Please sign in first.',401);
  requireValue(!adminActions.has(name)||user.role==='admin','Admin permission required.',403);
@@ -68,6 +68,44 @@ async function action(env:Env,user:any,body:any){
    requireValue(MOBILE_NETWORKS.some(n=>n.id===p.provider),'Choose a supported mobile network.');
    requireValue(/^[a-zA-Z0-9_-]{5,40}$/.test(p.reference),'Enter a valid transaction reference.');
    string(p.phone,24);amount(p.sharesCount,0,10000);
+   const reference=p.reference.trim().toUpperCase();
+   const pendingPath='weekly_confirmations/ref-'+reference;
+   const existing=store.records[pendingPath];
+   requireValue(!existing||(p.category==='weekly_contribution'&&existing.status==='returned'&&existing.memberId===p.member?.id),'This transaction reference is already awaiting review.');
+   if(p.category==='weekly_contribution'){
+    requireValue(p.member?.status==='active','An active membership is required.');
+    requireValue(p.weeklySplitMode===undefined||['extra_to_hisa','multi_week'].includes(p.weeklySplitMode),'Invalid contribution split.');
+    requireValue(!store.records['payments/ref-'+reference],'This transaction reference was already recorded.');
+    store.records[pendingPath]={
+     memberId:p.member.id, memberNumber:p.member.memberNumber, memberName:p.member.fullName,
+     amountTsh:p.amountTsh, provider:p.provider, reference, weeklySplitMode:p.weeklySplitMode||'extra_to_hisa',
+     status:'pending', contributionWeekStartMs:existing?.contributionWeekStartMs??getCurrentWeekWindow().startMs
+    };
+    return {pending:true,reference};
+   }
+  }
+  if(name==='returnWeeklyContribution'){
+   const pending=get('weekly_confirmations',p?.id);
+   requireValue(pending.status!=='returned','This payment was already returned.',409);
+   const reason=string(p.reason,240).trim();
+   requireValue(reason.length>=3,'Enter a reason for the correction.');
+   store.records['weekly_confirmations/'+pending.id]={...pending,status:'returned',reason};
+   return {reference:pending.reference};
+  }
+  if(name==='verifyWeeklyContribution'){
+   const pending=get('weekly_confirmations',p);
+   requireValue(pending.status!=='returned','Wait for the corrected submission before verifying.',409);
+   const member=get('members',pending.memberId);
+   const result=await operations.payWithMobileMoney({
+    actorUid:member.uid, member, category:'weekly_contribution', sharesCount:0,
+    amountTsh:pending.amountTsh, provider:pending.provider, phone:'',
+    reference:pending.reference, weeklySplitMode:pending.weeklySplitMode
+   });
+   const payment=store.records['payments/ref-'+pending.reference];
+   payment.verifiedBy=user.id;
+   payment.contributionWeekStartMs=pending.contributionWeekStartMs??getCurrentWeekWindow().startMs;
+   delete store.records['weekly_confirmations/'+pending.id];
+   return result;
   }
   if(['requestMemberLoan','issueMemberLoan'].includes(name)){amount(p.principalTsh,10000);amount(p.durationMonths,1,6);requireValue(string(p.purpose,120).length>=2,'Enter the loan purpose.');}
   if(name==='applySundayFineToMember'){amount(p.fineTsh,1000);string(p.weekLabel,80);}
@@ -116,11 +154,24 @@ export default {
    const user=await actor(request,env);
    if(url.pathname==='/api/health')return json({ok:true,auth:'cloudflare-session',database:'d1'});
    if(url.pathname==='/api/workspace'&&!write){
-    const store=await state(env);const member=rows(store.records,'members').some((m:any)=>m.uid===user?.id);const visible:any={};
+    const store=await state(env);
+    const members=rows(store.records,'members');
+    const canViewLedger=Boolean(user&&(user.role==='admin'||members.some((m:any)=>m.uid===user.id)));
+    const memberCount=members.filter((m:any)=>m.status==='active').length;
+    const visible:any={};
+    const publicGroupFields=['name','currency','sharePriceTsh','socialFundTsh','sundayFineTsh','meetingIntervalMonths','loanMultiplier','interestRatePct','nextMemberSeq'];
     for(const [path,data] of Object.entries(store.records) as any){
-     const collection=path.split('/')[0];
-     if(path.split('/').length!==2)continue;
-     if(collection==='groups'||collection==='members'||collection==='documents'&&(data.visibility==='public'||user&&(member||user.role==='admin'))||user&&(member||user.role==='admin')&&['payments','loans','notifications','meetings','jamii_payouts'].includes(collection)||user?.role==='admin'&&collection==='payment_adjustments')visible[path]=data;
+     const parts=path.split('/');
+     if(parts.length!==2)continue;
+     const [collection]=parts;
+     if(collection==='groups'){
+      const group=canViewLedger?data:Object.fromEntries(publicGroupFields.map(field=>[field,data[field]]));
+      visible[path]={...group,memberCount};
+     }else if(collection==='weekly_confirmations'){
+      if(user&&(user.role==='admin'||store.records['members/'+data.memberId]?.uid===user.id))visible[path]=data;
+     }else if(collection==='documents'&&data.visibility==='public'||canViewLedger&&['documents','members','payments','loans','notifications','meetings','jamii_payouts'].includes(collection)||user?.role==='admin'&&collection==='payment_adjustments'){
+      visible[path]=data;
+     }
     }
     if(user?.role==='admin')visible['admins/'+user.id]={role:'admin'};return json({user:publicUser(user),records:visible});
    }
