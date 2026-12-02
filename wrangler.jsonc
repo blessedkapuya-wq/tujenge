@@ -10,11 +10,13 @@
       "/api/*"
     ]
   },
-  "d1_databases": [
+  "durable_objects": {
+    "bindings": [{ "name": "LEDGER", "class_name": "TujengeLedger" }]
+  },
+  "migrations": [
     {
-      "binding": "DB",
-      "database_name": "biashara-base-preview-db",
-      "database_id": "3530b96f-dc58-4e2e-b327-f174ed858361"
+      "tag": "tujenge-ledger-v1",
+      "new_sqlite_classes": ["TujengeLedger"]
     }
   ]
 }

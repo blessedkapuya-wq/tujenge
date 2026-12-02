@@ -14,7 +14,7 @@ Phone-number ownership is not verified by SMS in this flow. Membership and accou
 
 ## Data
 
-The approved deployment uses the existing `biashara-base-preview-db` database. Only `tujenge_*` tables belong to this app; other preview-app tables are not modified. The group starts with the original demo ledger, as there were no real accounts or financial records to migrate.
+The Worker stores the group ledger in a dedicated SQLite-backed Durable Object. On first use it creates the schema and initializes Tujenge Hub with zero members and balances. Demo records are used by the isolated tests.
 
 Existing ledger calculations run on the Worker. The server derives permissions and actor identity from the session, checks ownership, and loads authoritative records before applying changes. Conditional revision updates prevent simultaneous operations from silently overwriting each other.
 
@@ -27,7 +27,7 @@ npm test
 npm run deploy
 ```
 
-Cloudflare credentials are provided through Wrangler's own authentication. No administrator password is stored in this repository. The database is already provisioned for the configured deployment; a new environment must create the schema and initialize the ledger and hashed administrator credentials separately.
+Cloudflare credentials are provided through Wrangler's own authentication. To provision the first administrator, set the `TUJENGE_ADMIN_PASSWORD` Worker secret to a private password of 12–128 characters, then sign in with the owner email. The first request initializes the administrator using a salted password hash. Remove the bootstrap secret after confirming sign-in. Changing the secret does not replace an existing administrator password.
 
 The app's original static images remain at their original URLs. API paths run through the Worker before static assets. The member and administrator screens, documents, meetings, loan operations, payment adjustments, fines, and Jamii payout operations retain their existing interfaces.
 

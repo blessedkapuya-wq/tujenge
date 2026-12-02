@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFile} from 'node:fs/promises';
-import worker from './dist-worker/index.mjs';
+import worker, {TujengeLedger} from './dist-worker/index.mjs';
 import {createOperations} from './dist-worker/operations.mjs';
 import {webcrypto} from 'node:crypto';
 const origin='https://tujenge.example';
@@ -14,6 +14,41 @@ const adapter={prepare:statement,async batch(statements){db.exec('BEGIN');try{co
 const env={DB:adapter,ASSETS:{fetch:async()=>new Response('page')}};
 const req=(path,body,cookie='',extra={})=>worker.fetch(new Request(origin+path,{method:body===undefined?'GET':'POST',headers:{Origin:origin,'Content-Type':'application/json',Cookie:cookie,...extra},body:body===undefined?undefined:JSON.stringify(body)}),env);
 const act=(action,args,cookie)=>req('/api/action',{action,args},cookie);
+const clean = new DatabaseSync(':memory:');
+const ledgerContext = {
+ storage: {
+  sql: {exec(query,...values){
+   const statement=clean.prepare(query);
+   const rows=statement.columns().length?statement.all(...values):null;
+   const changes=rows?0:Number(statement.run(...values).changes);
+   return {toArray:()=>rows??[],rowsWritten:changes};
+  }},
+  transactionSync(callback){
+   clean.exec('BEGIN');
+   try{const result=callback();clean.exec('COMMIT');return result;}
+   catch(error){clean.exec('ROLLBACK');throw error;}
+  }
+ },
+ blockConcurrencyWhile: callback=>callback(),
+};
+const cleanEnv={...env,TUJENGE_ADMIN_PASSWORD:'Isolated-test-admin-47'};
+let ledger=new TujengeLedger(ledgerContext,cleanEnv);
+const throughWorker=(path,body,cookie='')=>worker.fetch(new Request(origin+path,{
+ method:body===undefined?'GET':'POST',
+ headers:{Origin:origin,'Content-Type':'application/json',Cookie:cookie},
+ body:body===undefined?undefined:JSON.stringify(body),
+}),{ASSETS:env.ASSETS,LEDGER:{idFromName:name=>{assert.equal(name,'tujenge-main');return name;},get:()=>ledger}});
+const cleanPublic=await (await throughWorker('/api/workspace')).json();
+assert.equal(cleanPublic.records['groups/tujenge-main'].memberCount,0);
+assert.equal(cleanPublic.records['groups/tujenge-main'].nextMemberSeq,1);
+assert.equal(Object.keys(cleanPublic.records).length,1);
+const cleanAdmin=await throughWorker('/api/auth/admin',{email:'blessedkapuya@gmail.com',pin:cleanEnv.TUJENGE_ADMIN_PASSWORD});
+assert.equal(cleanAdmin.status,200);
+const cleanCookie=cleanAdmin.headers.get('Set-Cookie').split(';')[0];
+ledger=new TujengeLedger(ledgerContext,{...cleanEnv,TUJENGE_ADMIN_PASSWORD:'Unused-rotation-test-48'});
+assert.equal((await (await throughWorker('/api/workspace',undefined,cleanCookie)).json()).user.role,'admin');
+assert.equal((await throughWorker('/api/auth/admin',{email:'blessedkapuya@gmail.com',pin:cleanEnv.TUJENGE_ADMIN_PASSWORD})).status,200);
+console.log('PASS: dedicated SQLite ledger initializes without demo data and persists administrator credentials across restarts.');
 let r=await req('/api/workspace');let data=await r.json();
 assert.equal(data.user,null);assert.equal(Object.keys(data.records).some(k=>k.startsWith('payments/')),false);
 assert.equal((await act('deleteGroupDocument',['seed-doc-loan-policy'],'')).status,401);

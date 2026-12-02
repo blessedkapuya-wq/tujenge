@@ -1,5 +1,6 @@
 import {createOperations} from './operations';
 import {getCurrentWeekWindow,normalizeTzPhone,MOBILE_NETWORKS} from '../types/vicoba';
+import {createLedgerDatabase,initializeLedger,type LedgerContext} from './ledger-storage';
 interface Env { DB:any; ASSETS:{fetch(request:Request):Promise<Response>} }
 const encoder=new TextEncoder();
 const ADMIN_EMAIL='blessedkapuya@gmail.com';
@@ -143,7 +144,7 @@ async function scheduler(env:Env,user:any,pathname:string,body:any){
   return {eatNow:{dateStr:eat.toISOString().slice(0,10),weekday:new Intl.DateTimeFormat('en-GB',{weekday:'short',timeZone:'Africa/Dar_es_Salaam'}).format(now),hour:eat.getUTCHours(),minute:eat.getUTCMinutes(),label},config,history,webhookConfigured:false,previewMessages:messages,messages,entry};
  });
 }
-export default {
+const application = {
  async fetch(request:Request,env:Env):Promise<Response>{
   const url=new URL(request.url);if(!url.pathname.startsWith('/api/'))return env.ASSETS.fetch(request);
   try{
@@ -152,7 +153,7 @@ export default {
    if(write){requireValue(request.method==='POST','Method not allowed.',405);requireValue(request.headers.get('Origin')===url.origin,'Request origin rejected.',403);requireValue(request.headers.get('Content-Type')?.startsWith('application/json'),'JSON is required.',415);}
    let body:any={};if(write){const raw=await request.text();requireValue(raw.length<32768,'Request is too large.',413);try{body=JSON.parse(raw);}catch{throw new HttpError(400,'Invalid request.');}}
    const user=await actor(request,env);
-   if(url.pathname==='/api/health')return json({ok:true,auth:'cloudflare-session',database:'d1'});
+   if(url.pathname==='/api/health')return json({ok:true,auth:'cloudflare-session',database:'sqlite'});
    if(url.pathname==='/api/workspace'&&!write){
     const store=await state(env);
     const members=rows(store.records,'members');
@@ -211,4 +212,47 @@ export default {
    return json({error:'Endpoint not found.'},404);
   }catch(e){if(e instanceof HttpError)return json({error:e.message},e.status);if(e instanceof Error&&e.message.includes('UNIQUE constraint'))return json({error:'This account already exists.'},409);return json({error:e instanceof Error?e.message:'Unable to complete your request.'},400);}
  }
+};
+
+type WorkerEnvironment = Omit<Env, 'DB'> & {
+  DB?: Env['DB'];
+  LEDGER?: { idFromName(name: string): unknown; get(id: unknown): { fetch(request: Request): Promise<Response> } };
+  TUJENGE_ADMIN_PASSWORD?: string;
+};
+
+export class TujengeLedger {
+  private readonly ready: Promise<void>;
+  private readonly database;
+  private readonly assets;
+
+  constructor(context: LedgerContext, env: WorkerEnvironment) {
+    this.database = createLedgerDatabase(context.storage);
+    this.assets = env.ASSETS;
+    this.ready = context.blockConcurrencyWhile(async () => {
+      initializeLedger(context.storage);
+      const password = env.TUJENGE_ADMIN_PASSWORD;
+      if (password && password.length >= 12 && password.length <= 128) {
+        const existing = await this.database.prepare('SELECT id FROM tujenge_users WHERE role=?')
+          .bind('admin').first();
+        if (!existing) {
+          await this.database.prepare('INSERT INTO tujenge_users(id,email,role,display_name,secret_hash) VALUES(?,?,?,?,?)')
+            .bind('admin-owner', ADMIN_EMAIL, 'admin', 'Tujenge Administrator', await hash(password)).run();
+        }
+      }
+    });
+  }
+
+  async fetch(request: Request) {
+    await this.ready;
+    return application.fetch(request, { DB: this.database, ASSETS: this.assets });
+  }
+}
+
+export default {
+  fetch(request: Request, env: WorkerEnvironment) {
+    if (new URL(request.url).pathname.startsWith('/api/') && env.LEDGER) {
+      return env.LEDGER.get(env.LEDGER.idFromName('tujenge-main')).fetch(request);
+    }
+    return application.fetch(request, { DB: env.DB, ASSETS: env.ASSETS });
+  },
 };
