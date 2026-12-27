@@ -26,6 +26,9 @@ export default function SavingsProgress({member,payments,compact=false}:{member:
  const period=getCurrentWeekWindow(new Date(now));
  const [selection,select]=useState(period.weekLabel.slice(0,4)+'-'+Math.floor((Number(period.weekLabel.slice(5))-1)/3));
  const [y,q]=selection.split('-').map(Number);
+ const [chosenYear,setChosenYear]=useState<number|null>(null);
+ const calendarYear=chosenYear??year;
+ const calendarRows=savingsYear(calendarYear,member,payments,records,now);
  const annual=savingsYear(year,member,payments,records,now);
  const saved=annual.reduce((sum,m)=>sum+m.total,0);
  const [fullYear,setFullYear]=useState(false);
@@ -59,6 +62,36 @@ export default function SavingsProgress({member,payments,compact=false}:{member:
  <progress className="w-full accent-green-800" max={target} value={Math.min(saved,target)}/>
  <p className="text-sm">{saved>=target?t('Goal reached','Umefikia lengo'):t('Remaining','Imebaki')+' · '+formatTsh(target-saved)}</p>
  </div>
+ <section aria-labelledby="savings-calendar-title" className="overflow-hidden rounded-2xl border border-[#E5DEC9] bg-white shadow-xs">
+  <div className="flex items-center justify-between gap-2 bg-[#165432] px-4 py-4 text-white">
+   <div><h2 id="savings-calendar-title" className="font-bold text-lg">{t('My savings calendar','Kalenda ya akiba yangu')}</h2>
+   <p className="text-xs mt-1 text-green-100">{calendarRows.filter(m=>m.state==='paid').length}/12 {t('months paid','miezi iliyolipwa')}</p></div>
+   {year>2027?<select className="rounded-lg bg-white text-[#165432] p-2" aria-label={t('Calendar year','Mwaka')} value={calendarYear} onChange={e=>setChosenYear(Number(e.target.value))}>
+   {Array.from({length:year-2026},(_,i)=><option value={year-i} key={i}>{year-i}</option>)}</select>:<strong>{calendarYear}</strong>}
+  </div>
+  <table className="w-full table-fixed text-left text-sm">
+   <thead className="bg-[#FAF7F0] text-xs text-[#55635A]"><tr>
+    <th scope="col" className="pl-3 py-3 w-[34%]">{t('Month','Mwezi')}</th>
+    <th scope="col" className="text-right pr-2 w-[29%]">{t('Amount','Kiasi')} <span className="font-normal">(TSh)</span></th>
+    <th scope="col" className="pl-2">{t('Status','Hali')}</th>
+   </tr></thead>
+   <tbody>{calendarRows.map(m=>{
+    const status=m.state==='paid'?t('Paid','Imelipwa'):m.state==='pending'||m.state==='due'?t('Pending','Inasubiri'):labels[m.state];
+    const dot=m.state==='paid'?'bg-green-600':m.state==='late'||m.state==='returned'?'bg-red-600':m.state==='pending'||m.state==='due'?'bg-yellow-400':'bg-white border border-stone-400';
+    const amount=m.state==='prior'?'—':(m.state==='paid'?m.total:30000).toLocaleString('en-US');
+    return <tr key={m.month} className="border-t border-[#EFEAE0]">
+     <th scope="row" className="pl-3 py-3 font-semibold text-[13px] sm:text-sm">
+      {new Date(m.start+east).toLocaleDateString(t('en-GB','sw-TZ'),{month:'long',timeZone:'UTC'})}
+      {m.state!=='prior'&&m.state!=='paid'&&<span className="block text-[11px] font-normal text-[#55635A]">{t('Due','Mwisho')} {new Date(m.due).toLocaleDateString(t('en-GB','sw-TZ'),{day:'numeric',month:'short',timeZone:'UTC'})}</span>}
+     </th>
+     <td className="pr-2 text-right tabular-nums font-medium">{amount}{m.total>0&&m.total<30000&&<small className="block text-green-800">{m.total.toLocaleString('en-US')} {t('paid','imelipwa')}</small>}</td>
+     <td className="pl-2 pr-1"><span className={'inline-flex max-w-full items-center gap-1.5 rounded-xl px-2 py-1 text-[11px] sm:text-xs font-semibold '+tone(m.state)}><span aria-hidden="true" className={'h-2.5 w-2.5 rounded-full shrink-0 '+dot}/>{status}</span>
+      {m.state==='pending'&&<span className="block text-[11px] text-[#55635A]">{labels.pending}</span>}</td>
+    </tr>
+   })}</tbody>
+  </table>
+  <p className="border-t bg-[#FAF7F0] p-3 text-xs text-[#55635A]">{t('Paid months show verified savings. Other months show the minimum contribution.','Miezi iliyolipwa inaonyesha akiba iliyothibitishwa. Miezi mingine inaonyesha kiwango cha chini.')}</p>
+ </section>
  <label className="block p-4 bg-white rounded-xl"><input type="checkbox" checked={!!records['_consent/'+member.id]?.enabled} onChange={e=>consent(e.target.checked)}/> {t('I agree to receive monthly Tujenge Hub WhatsApp payment reminders at my registered number. Uncheck to stop.','Nakubali kupokea vikumbusho vya malipo kwa WhatsApp kila mwezi. Ondoa tiki kusitisha.')} <small role="status">{noticeText}</small></label>
  <div id="quarterly-savings"  className="rounded-2xl bg-white border p-5 space-y-4">
  <style>{'@media print {body * {visibility:hidden} #quarterly-savings,#quarterly-savings * {visibility:visible} #quarterly-savings {position:absolute;inset:0 auto auto 0;width:100%;border:none} #quarterly-savings button,#quarterly-savings select {display:none}}'}</style>
