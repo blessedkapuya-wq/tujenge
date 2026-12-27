@@ -260,7 +260,9 @@ const application = {
      return json({revoked:true});
     }
     const token=random(),key='_invites/'+await digest(token);
-    await mutate(env,async store=>{store.records[key]={active:true,created:Date.now()};},user.id,'Create invitation');
+    const group=body.kind==='group';
+    const cap=group?(body.limit==null?null:amount(body.limit,2,10000)):1;
+    await mutate(env,async store=>{store.records[key]={active:true,created:Date.now(),group,cap,used:0};},user.id,group?'Create group invitation':'Create invitation');
     return json({token,id:key.slice(9)});
    }
    if(url.pathname==='/api/health')return json({ok:true,auth:'cloudflare-session',database:'sqlite'});
@@ -277,7 +279,7 @@ let store=await state(env);if(user&&overdue(store.records).length){await settle(
      const [collection]=parts;
  if(collection==='documents'&&data.category==='Policy'&&/loan|mkopo|mikopo|weekly|wiki|sunday|jumapili|hisa|jamii/i.test(data.title))continue;
      if(collection==='_consent'&&user&&data.uid===store.records['members/'+parts[1]]?.uid&&(user.role==='admin'||user.id===data.uid))visible[path]=data;
-     if(collection==='_invites'&&user?.role==='admin'&&data.active)visible[path]={created:data.created||0};
+     if(collection==='_invites'&&user?.role==='admin'&&data.active)visible[path]={created:data.created||0,group:!!data.group,cap:data.group?data.cap:1,used:data.used||0};
      if(collection==='groups'){
       const group=canViewLedger?data:Object.fromEntries(publicGroupFields.map(field=>[field,data[field]]));
 visible[path]={...group,memberCount,name:'Tujenge Hub',sharePriceTsh:30000,socialFundTsh:0,sundayFineTsh:5000};
@@ -305,7 +307,11 @@ visible[path]={...group,memberCount,name:'Tujenge Hub',sharePriceTsh:30000,socia
      for(let attempt=0;attempt<5;attempt++){
       const store=await state(env);
       requireValue(store.records[key]?.active===true,'This invitation is invalid or already used. Ask the admin for a new link.',403);
-      delete store.records[key];
+      const invitation=store.records[key];
+      if(invitation.group){
+       invitation.used=(invitation.used||0)+1;
+       if(invitation.cap!=null&&invitation.used>=invitation.cap)delete store.records[key];
+      }else delete store.records[key];
       await createOperations(store).joinVicobaGroup({uid:id,fullName:name,phone,email:'',preferredNetwork:'' as any,nextOfKinName:'',nextOfKinPhone:'',mtaaHouseNumber:'',startingCommitmentShares:0});
       // Both statements run in one SQLite transaction. A stale revision writes neither.
       const result=await env.DB.batch([

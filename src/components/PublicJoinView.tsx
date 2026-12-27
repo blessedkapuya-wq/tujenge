@@ -79,7 +79,7 @@ const [help,setHelp]=useState(false); const sundayFine=5000;
 <button className="rounded-xl bg-[#165432] px-5 py-3 text-white font-semibold" onClick={()=>hasInvitation?onRequestSignIn(true):setHelp(true)}>{t('Join Tujenge Hub','Jiunge na Tujenge Hub')}</button>
 <button className="rounded-xl border border-[#165432] px-5 py-3 font-semibold text-[#165432]" onClick={()=>onRequestSignIn(false)}>{t('Member Sign In','Ingia kama mwanachama')}</button></>}
 </div>
-{help&&!user&&<p role="status" className="text-sm text-[#165432]">{t('Ask the group admin for your personal invitation link. Open it to get your member number.','Omba kiungo cha mwaliko kutoka kwa msimamizi. Kifungue kupata namba yako ya uanachama.')}</p>}
+{help&&!user&&<p role="status" className="text-sm text-[#165432]">{t('Ask the group admin for an invitation link. Open it to get your member number.','Omba kiungo cha mwaliko kutoka kwa msimamizi. Kifungue kupata namba yako ya uanachama.')}</p>}
 
         </div>
 

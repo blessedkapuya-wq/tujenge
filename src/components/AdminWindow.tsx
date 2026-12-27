@@ -100,7 +100,7 @@ export default function AdminWindow({
  const invites=Object.entries(allRecords).filter(([key])=>key.startsWith('_invites/'));
  const [currentInvite,setCurrentInvite]=useState('');
  async function revoke(id:string){
-  if(!window.confirm(t('Revoke this unused invitation?','Futa mwaliko huu ambao haujatumika?')))return;
+  if(!window.confirm(t('Deactivate this link? Existing members keep their accounts.','Zima kiungo hiki? Wanachama waliopo watabaki na akaunti zao.')))return;
   setInviteError('');
   try{await api('/api/invite',{revoke:id});if(currentInvite===id)setPersonalLink('');await refresh()}
   catch(e){setInviteError(e instanceof Error?e.message:'Try again')}
@@ -108,9 +108,12 @@ export default function AdminWindow({
  const [personalLink,setPersonalLink]=useState('');
  const [creating,setCreating]=useState(false);
  const [inviteError,setInviteError]=useState('');
- async function createInvite(){
+ const [showGroup,setShowGroup]=useState(false);
+ const [cap,setCap]=useState('');
+ const activeLink=allRecords['_invites/'+currentInvite];
+ async function createInvite(group=false){
   setCreating(true);setInviteError('');setPersonalLink('');setCopiedLink(false);
-  try{const data=await api('/api/invite',{});setCurrentInvite(data.id);setPersonalLink(window.location.origin+'/#invite='+data.token);await refresh()}
+  try{const data=await api('/api/invite',group?{kind:'group',limit:cap===''?null:Number(cap)}:{});setCurrentInvite(data.id);setPersonalLink(window.location.origin+'/#invite='+data.token);await refresh();setShowGroup(false)}
   catch(e){setInviteError(e instanceof Error?e.message:'Try again')}
   finally{setCreating(false)}
  }
@@ -564,10 +567,17 @@ const ms=p.contributionWeekStartMs??getTimestampMs(p.createdAt);
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-<button type="button" disabled={creating} onClick={createInvite} className="rounded-xl bg-[#165432] text-white px-4 py-3 text-sm">{t('Create single-use invite','Tengeneza mwaliko wa matumizi moja')}</button>
+<button type="button" disabled={creating} onClick={()=>createInvite()} className="rounded-xl border px-4 py-3 text-sm">{t('Create single-use invite','Tengeneza mwaliko wa matumizi moja')}</button>
+<button type="button" disabled={creating} aria-expanded={showGroup} onClick={()=>setShowGroup(!showGroup)} className="rounded-xl bg-[#165432] text-white px-4 py-3 text-sm">{t('Group invitation','Mwaliko wa kikundi')}</button>
+{showGroup&&<div className="rounded-xl bg-white border p-4 max-w-sm text-sm space-y-3">
+<p>{t('Anyone with this link can join and see group savings records. Share only in your trusted group.','Yeyote mwenye kiungo anaweza kujiunga na kuona taarifa za akiba. Tuma kwenye kikundi unachokiamini pekee.')}</p>
+<label className="block">{t('Maximum new members (optional)','Idadi ya juu ya wanachama wapya (si lazima)')}
+<input type="number" min="2" max="10000" inputMode="numeric" placeholder={t('Unlimited until deactivated','Bila kikomo hadi uzime')} value={cap} onChange={e=>setCap(e.target.value)} className="block mt-1 border rounded-lg p-2 w-full"/></label>
+{cap!==''&&(!Number.isInteger(+cap)||+cap<2||+cap>10000)&&<p role="alert">{t('Choose a whole number from 2 to 10,000.','Chagua namba kamili kati ya 2 na 10,000.')}</p>}
+<button type="button" disabled={creating||(cap!==''&&(!Number.isInteger(+cap)||+cap<2||+cap>10000))} onClick={()=>createInvite(true)} className="bg-[#165432] rounded-lg p-3 text-white disabled:opacity-50">{t('Create group link','Tengeneza kiungo cha kikundi')}</button></div>}
 {inviteError&&<p role="alert">{inviteError}</p>}
 {personalLink&&allRecords['_invites/'+currentInvite]&&<div className="space-y-2 max-w-xs">
-<p className="text-xs">{t('Send to one person only. The first registration uses this link.','Tuma kwa mtu mmoja tu. Kiungo kitatumika mara moja.')}</p>
+<p className="text-xs">{activeLink.group?t('Group link · Copy now before leaving this screen.','Kiungo cha kikundi · Nakili kabla ya kuondoka.'):t('Send to one person only.','Tuma kwa mtu mmoja tu.')}</p>
 <input className="w-full border p-2 rounded-lg" readOnly value={personalLink} onFocus={e=>e.target.select()}/>
 <button type="button" className="underline" onClick={handleCopyInvite}>{copiedLink?t('Copied','Imenakiliwa'):t('Copy invitation','Nakili mwaliko')}</button></div>}
 
@@ -578,9 +588,9 @@ const ms=p.contributionWeekStartMs??getTimestampMs(p.createdAt);
 
       <SavingsAdmin members={members} payments={payments} records={allRecords}/>
       {!!invites.length&&<details className="bg-white border rounded-xl p-4">
-       <summary className="cursor-pointer font-semibold">{t('Unused invitations','Mialiko ambayo haijatumika')} ({invites.length})</summary>
+<summary className="cursor-pointer font-semibold">{t('Active invitations','Mialiko hai')} ({invites.length})</summary>
        {invites.map(([key,v])=><div key={key} className="flex items-center justify-between border-t mt-3 pt-3 text-sm">
-       <span>#{key.slice(-6)} · {v.created?new Date(v.created).toLocaleString('en-GB',{timeZone:'Africa/Dar_es_Salaam'}):t('Earlier link','Kiungo cha awali')} {key.endsWith(currentInvite)?t('· Current','· Mpya'):''}</span>
+<span>{v.group?t('Group','Kikundi'):t('Single use','Mara moja')} · {v.used||0}/{v.cap??'∞'} · #{key.slice(-6)} · {v.created?new Date(v.created).toLocaleString('en-GB',{timeZone:'Africa/Dar_es_Salaam'}):t('Earlier link','Kiungo cha awali')} {key.endsWith(currentInvite)?t('· Current','· Mpya'):''}</span>
        <button className="text-red-800 underline p-2" onClick={()=>revoke(key.slice(9))}>{t('Revoke','Futa')}</button></div>)}
       </details>}
       {/* Sunday Roll-Call & Auto-Fine Tracker */}
