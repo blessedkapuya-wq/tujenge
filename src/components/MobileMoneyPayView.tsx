@@ -140,7 +140,7 @@ const sharePrice=30000, socialFundPrice=0, sundayFineTsh=5000, weeklyBundlePrice
 
   useEffect(() => {
     if (targetMember && !smsText) {
-      setProvider(targetMember.preferredNetwork);
+      setProvider(targetMember.preferredNetwork || 'M-Pesa');
       if (category === 'loan_repayment' && targetMember.activeLoanBalanceTsh > 0) {
         setAmountTsh(Math.min(50000, targetMember.activeLoanBalanceTsh));
       }

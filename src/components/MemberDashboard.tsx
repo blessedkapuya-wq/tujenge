@@ -140,8 +140,8 @@ const sharePrice=30000,socialFundPrice=0,weeklyMinTsh=30000,sundayFineTsh=5000;
           </h2>
           <p className="text-sm text-[#55635A] max-w-xl">
             {t(
-              'Fill out the joining form with your name, phone number, Mtaa & house number, and next of kin to receive your sequential member number automatically.',
-              'Jaza fomu ya kujiunga ukiwa na jina kamili, namba ya simu, mtaa na namba ya nyumba, na mtu wa karibu ili kupata namba yako ya uanachama papo hapo.'
+'Ask the administrator for a personal invitation link.',
+'Omba kiungo cha mwaliko kwa msimamizi.'
             )}
           </p>
           <button
@@ -149,7 +149,7 @@ const sharePrice=30000,socialFundPrice=0,weeklyMinTsh=30000,sundayFineTsh=5000;
             onClick={onGoToJoin}
             className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[#165432] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#114226] transition-colors"
           >
-            {t('Open Joining Form', 'Fungua Fomu ya Kujiunga')}
+{t("Overview","Muhtasari")}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
@@ -327,7 +327,7 @@ const sharePrice=30000,socialFundPrice=0,weeklyMinTsh=30000,sundayFineTsh=5000;
               </span>
             )}
             <span className="text-[#55635A] font-mono">
-              · {currentMember.preferredNetwork} · {currentMember.maskedPhone}
+              · {currentMember.maskedPhone}
             </span>
           </div>
         </div>
@@ -692,7 +692,7 @@ const sharePrice=30000,socialFundPrice=0,weeklyMinTsh=30000,sundayFineTsh=5000;
                     {m.fullName}
                   </div>
                   <div className="text-[11px] text-[#55635A]">
-                    {m.preferredNetwork} · {m.maskedPhone}
+                    {m.maskedPhone}
                   </div>
                 </div>
               </div>

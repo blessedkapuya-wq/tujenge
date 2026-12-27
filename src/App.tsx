@@ -86,10 +86,10 @@ export default function App() {
   const [copiedShareLink, setCopiedShareLink] = useState(false);
   const syncedRemindersRef = useRef<Set<string>>(new Set());
 
-  const shareUrl = useMemo(() => {
-    if (typeof window === 'undefined') return '';
-    return `${window.location.origin}/?join=1`;
-  }, []);
+const shareUrl=window.location.origin+'/';
+ const [invite,setInvite]=useState(()=>new URLSearchParams(window.location.hash.slice(1)).get('invite')||'');
+ const [joining,setJoining]=useState(Boolean(invite));
+ useEffect(()=>{if(invite&&authReady&&!user)setSignInModalOpen(true)},[invite,authReady,user]);
 
   const isUserVerified = Boolean(
     user && (user.emailVerified || Boolean(user.phoneNumber))
@@ -381,16 +381,6 @@ export default function App() {
     return members.find((m) => m.uid === user.uid) || null;
   }, [members, user]);
 
-  const handleCopyShareLink = async () => {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopiedShareLink(true);
-      setTimeout(() => setCopiedShareLink(false), 1800);
-    } catch {
-      // Ignore clipboard failure
-    }
-  };
-
   const navLinks: { id: AppView; label: string; visible: boolean }[] = [
     { id: 'overview', label: t('Overview', 'Muhtasari'), visible: true },
     { id: 'member', label: t('Passbook', 'Kijitabu'), visible: Boolean(user) },
@@ -468,28 +458,12 @@ export default function App() {
           </nav>
 
           <div className="shrink-0">
-            {user ? (
+{user ? (isAdmin ? <button className="rounded-xl bg-[#165432] text-white p-3 text-sm" onClick={()=>setView('admin')}>{t('Invite member','Alika mwanachama')}</button> : <button onClick={()=>setView('member')}>{currentMember?.memberNumber}</button>
+) : (
+
               <button
                 type="button"
-                onClick={handleCopyShareLink}
-                className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-[#165432] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#114226] transition-colors whitespace-nowrap shrink-0"
-              >
-                {copiedShareLink ? (
-                  <>
-                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t('Link Copied', 'Kiungo Kimekopiwa')}
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t('Share Link', 'Shiriki Kiungo')}
-                  </>
-                )}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setSignInModalOpen(true)}
+                onClick={() => {setJoining(false);setSignInModalOpen(true)}}
                 className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-[#165432] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#114226] transition-colors whitespace-nowrap shrink-0"
               >
                 <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
@@ -676,7 +650,7 @@ export default function App() {
             user={user}
             currentMember={currentMember}
             shareUrl={shareUrl}
-            onRequestSignIn={() => setSignInModalOpen(true)}
+            hasInvitation={!!invite} onRequestSignIn={(join=false) => {setJoining(join);setSignInModalOpen(true)}}
             onGoToMember={() => setView('member')}
             onGoToPay={() => setView('pay')}
             onGoToResources={() => setView('resources')}
@@ -884,7 +858,7 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => setSignInModalOpen(true)}
+              onClick={() => {setJoining(false);setSignInModalOpen(true)}}
               className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-[#165432]"
             >
               <LogIn className="h-4 w-4" aria-hidden="true" />
@@ -895,7 +869,8 @@ export default function App() {
       </nav>
 
       <PhoneSignInModal
-        open={signInModalOpen}
+        open={signInModalOpen} invite={invite} joining={joining}
+        onSuccess={()=>{if(invite){window.history.replaceState(null,'',window.location.pathname);setInvite('')}setView(auth.currentUser?.role==='admin'?'admin':'member')}}
         onClose={() => setSignInModalOpen(false)}
       />
     </div>

@@ -1,3 +1,4 @@
+import {api} from '../lib/session';
 import { useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -93,6 +94,15 @@ export default function AdminWindow({
   onRecordPaymentForMember,
 }: AdminWindowProps) {
   const { t } = useLang();
+ const [personalLink,setPersonalLink]=useState('');
+ const [creating,setCreating]=useState(false);
+ const [inviteError,setInviteError]=useState('');
+ async function createInvite(){
+  setCreating(true);setInviteError('');setPersonalLink('');setCopiedLink(false);
+  try{const data=await api('/api/invite',{});setPersonalLink(window.location.origin+'/#invite='+data.token)}
+  catch(e){setInviteError(e instanceof Error?e.message:'Try again')}
+  finally{setCreating(false)}
+ }
 
   const nextMeeting = useMemo(() => {
     const today = new Date().toISOString().slice(0, 10);
@@ -280,7 +290,7 @@ const ms=p.contributionWeekStartMs??getTimestampMs(p.createdAt);
 
   const handleCopyInvite = async () => {
     try {
-      await navigator.clipboard.writeText(shareUrl);
+      await navigator.clipboard.writeText(personalLink);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 1800);
     } catch {
@@ -520,11 +530,6 @@ const ms=p.contributionWeekStartMs??getTimestampMs(p.createdAt);
 
         );
 
-  const inviteWhatsAppMsg = t(
-    `Join our Tujenge Hub group! Open this link to apply and receive your Member Number instantly: ${shareUrl}`,
-    `Jiunge na kikundi chetu cha Tujenge Hub! Fungua kiungo hiki kujisajili na kupata Namba yako ya Mwanachama papo hapo: ${shareUrl}`
-  );
-
   return (
     <div className="space-y-6">
       {/* Sample Screen 3 Header: Admin + "Group overview" tag */}
@@ -548,33 +553,13 @@ const ms=p.contributionWeekStartMs??getTimestampMs(p.createdAt);
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={handleCopyInvite}
-            className="min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-[#E5DEC9] bg-white px-4 py-2 text-xs font-semibold text-[#17231C] hover:bg-[#FAF7F0] transition-colors whitespace-nowrap"
-          >
-            {copiedLink ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-[#165432]" aria-hidden="true" />
-                {t('Invite Link Copied', 'Kiungo Kimekopiwa')}
-              </>
-            ) : (
-              <>
-                <Share2 className="h-3.5 w-3.5 text-[#165432]" aria-hidden="true" />
-                {t('Copy Join Link', 'Nakili Kiungo')}
-              </>
-            )}
-          </button>
+<button type="button" disabled={creating} onClick={createInvite} className="rounded-xl bg-[#165432] text-white px-4 py-3 text-sm">{t('Create single-use invite','Tengeneza mwaliko wa matumizi moja')}</button>
+{inviteError&&<p role="alert">{inviteError}</p>}
+{personalLink&&<div className="space-y-2 max-w-xs">
+<p className="text-xs">{t('Send to one person only. The first registration uses this link.','Tuma kwa mtu mmoja tu. Kiungo kitatumika mara moja.')}</p>
+<input className="w-full border p-2 rounded-lg" readOnly value={personalLink} onFocus={e=>e.target.select()}/>
+<button type="button" className="underline" onClick={handleCopyInvite}>{copiedLink?t('Copied','Imenakiliwa'):t('Copy invitation','Nakili mwaliko')}</button></div>}
 
-          <a
-            href={buildWhatsAppUrl(inviteWhatsAppMsg)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[#165432] px-4 py-2 text-xs font-semibold text-white hover:bg-[#114226] transition-colors whitespace-nowrap"
-          >
-            <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-            {t('WhatsApp Invite', 'Tuma WhatsApp')}
-          </a>
         </div>
       </div>
 

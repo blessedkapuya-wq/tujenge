@@ -30,7 +30,7 @@ interface PublicJoinViewProps {
   user: User | null;
   currentMember: MemberLedger | null;
   shareUrl: string;
-  onRequestSignIn: () => void;
+  hasInvitation:boolean; onRequestSignIn: (join?:boolean) => void;
   onGoToMember: () => void;
   onGoToPay: () => void;
   onGoToResources: () => void;
@@ -40,7 +40,7 @@ export default function PublicJoinView({
   group,
   user,
   currentMember,
-  shareUrl,
+  hasInvitation,
   onRequestSignIn,
   onGoToMember,
   onGoToPay,
@@ -48,101 +48,7 @@ export default function PublicJoinView({
 }: PublicJoinViewProps) {
   const { t } = useLang();
   const [heroFailed, setHeroFailed] = useState(false);
-  const [copiedLink, setCopiedLink] = useState(false);
-
-  const [fullName, setFullName] = useState(user?.displayName || '');
-  const [phone, setPhone] = useState(user?.phoneNumber || '+255 7');
-  const [preferredNetwork, setPreferredNetwork] = useState<MobileNetwork>('M-Pesa');
-  const [mtaaHouseNumber, setMtaaHouseNumber] = useState('');
-  const [nextOfKinName, setNextOfKinName] = useState('');
-  const [nextOfKinPhone, setNextOfKinPhone] = useState('+255 7');
-  const [nationalId, setNationalId] = useState('');
-  const [startingShares, setStartingShares] = useState(1);
-
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [assignedNumber, setAssignedNumber] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (user?.displayName && !fullName) {
-      setFullName(user.displayName);
-    }
-    if (user?.phoneNumber && (phone === '+255 7' || !phone)) {
-      setPhone(user.phoneNumber);
-    }
-  }, [user, fullName, phone]);
-
-  const sharePrice = group?.sharePriceTsh ?? 10000;
-  const socialFund = group?.socialFundTsh ?? 2000;
-  const weeklyTotal = sharePrice + socialFund;
-  const sundayFine = group?.sundayFineTsh ?? 5000;
-  const loanMultiplier = group?.loanMultiplier ?? 3;
-  const interestRate = group?.interestRatePct ?? 10;
-  const nextSeq = group?.nextMemberSeq ?? 1;
-  const previewNextCode = `TUJ-${String(nextSeq).padStart(3, '0')}`;
-
-  const handleCopyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopiedLink(true);
-      setTimeout(() => setCopiedLink(false), 2000);
-    } catch {
-      // Ignore clipboard failure
-    }
-  };
-
-  const handleJoinSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-
-    if (!fullName.trim() || fullName.trim().length < 2) {
-      setError('Please enter your full name.');
-      return;
-    }
-    if (phone.trim().length < 7) {
-      setError('Please enter a valid mobile money phone number (e.g. +255 754 123 456).');
-      return;
-    }
-    if (!mtaaHouseNumber.trim() || mtaaHouseNumber.trim().length < 2) {
-      setError('Please enter your Mtaa and House Number (e.g. Sinza Mori, House 14).');
-      return;
-    }
-    if (!nextOfKinName.trim() || nextOfKinPhone.trim().length < 7) {
-      setError('Please enter your next of kin full name and phone number.');
-      return;
-    }
-
-    if (!user) {
-      onRequestSignIn();
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const result = await joinVicobaGroup({
-        uid: user.uid,
-        email: user.email || '',
-        fullName: fullName.trim(),
-        phone: phone.trim(),
-        preferredNetwork,
-        nextOfKinName: nextOfKinName.trim(),
-        nextOfKinPhone: nextOfKinPhone.trim(),
-        mtaaHouseNumber: mtaaHouseNumber.trim(),
-        nationalId: nationalId.trim(),
-startingCommitmentShares: 0,
-      });
-
-      setAssignedNumber(result.memberNumber);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Could not complete registration right now. Please try again.'
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  };
+const [help,setHelp]=useState(false); const sundayFine=5000;
 
   return (
     <div className="space-y-8">
@@ -168,58 +74,13 @@ startingCommitmentShares: 0,
             )}
           </p>
 
-          {/* Shareable Link Strip */}
-          <div className="rounded-2xl border border-[#E5DEC9] bg-white p-4 space-y-2.5 shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-semibold text-[#17231C] inline-flex items-center gap-1.5">
-                <Share2 className="h-3.5 w-3.5 text-[#165432]" aria-hidden="true" />
-                {t('Member invitation link', 'Kiungo cha Mwaliko kwa Wanachama Wapya')}
-              </span>
-              <span className="text-[#8A948D]">{t('Open to new members', 'Wazi kwa wanachama wapya')}</span>
-            </div>
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-              <input
-                type="text"
-                readOnly
-                aria-label="Shareable join link"
-                value={shareUrl}
-                className="flex-1 min-w-0 min-h-[44px] rounded-xl border border-[#DDD4BE] bg-[#FAF7F0] px-3 py-2 font-mono text-xs text-[#37463D] focus:outline-none"
-              />
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleCopyLink}
-                  className="flex-1 sm:flex-initial min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#165432] px-4 py-2 text-xs font-semibold text-white hover:bg-[#114226] transition-colors whitespace-nowrap"
-                >
-                  {copiedLink ? (
-                    <>
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                      {t('Link Copied', 'Imekopiwa')}
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                      {t('Copy Link', 'Kopi Kiungo')}
-                    </>
-                  )}
-                </button>
-                <a
-                  href={buildWhatsAppUrl(
-                    t(
-                      `Karibu Tujenge Hub! Jiunge na kikundi chetu hapa upate Namba yako ya Mwanachama moja kwa moja: ${shareUrl}`,
-                      `Karibu Tujenge Hub! Jiunge na kikundi chetu hapa upate Namba yako ya Mwanachama moja kwa moja: ${shareUrl}`
-                    )
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 sm:flex-initial min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#C6DFCF] bg-[#E8F1EB] px-3.5 py-2 text-xs font-semibold text-[#165432] hover:bg-[#DCEBDF] transition-colors whitespace-nowrap"
-                >
-                  <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                  WhatsApp
-                </a>
-              </div>
-            </div>
-          </div>
+<div className="flex flex-wrap gap-3">
+{user ? <button className="rounded-xl bg-[#165432] p-4 text-white" onClick={onGoToMember}>{t('My savings','Akiba yangu')} · {currentMember?.memberNumber}</button> : <>
+<button className="rounded-xl bg-[#165432] px-5 py-3 text-white font-semibold" onClick={()=>hasInvitation?onRequestSignIn(true):setHelp(true)}>{t('Join Tujenge Hub','Jiunge na Tujenge Hub')}</button>
+<button className="rounded-xl border border-[#165432] px-5 py-3 font-semibold text-[#165432]" onClick={()=>onRequestSignIn(false)}>{t('Member Sign In','Ingia kama mwanachama')}</button></>}
+</div>
+{help&&!user&&<p role="status" className="text-sm text-[#165432]">{t('Ask the group admin for your personal invitation link. Open it to get your member number.','Omba kiungo cha mwaliko kutoka kwa msimamizi. Kifungue kupata namba yako ya uanachama.')}</p>}
+
         </div>
 
         <div className="lg:col-span-6">
@@ -278,7 +139,7 @@ TSh 30,000
         <div>
           <div className="text-xs text-[#55635A]">{t('Active Members', 'Wanachama Hai')}</div>
           <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#17231C]">
-            {group?.memberCount ?? 0} {t('Members', 'Wanachama')}
+            {group?.memberCount ?? 0} {group?.memberCount===1?t('Member','Mwanachama'):t('Members','Wanachama')}
           </div>
           <button
             type="button"
@@ -291,303 +152,5 @@ TSh 30,000
         </div>
       </section>
 
-      {/* Inside Joining Form + Automatic Member Numbering */}
-      <section id="join-form" className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div className="lg:col-span-5 space-y-4">
-          <div className="text-xs font-semibold text-[#165432]">
-            {t('Inside New Member Application Form', 'Fomu ya Maombi ya Mwanachama Mpya')}
-          </div>
-          <h2 className="font-display text-2xl font-bold tracking-tight text-[#17231C]">
-            {t(
-              'Join Tujenge Hub and receive your Member Number automatically',
-              'Jiunge na Tujenge Hub na upate Namba ya Mwanachama papo hapo'
-            )}
-          </h2>
-          <p className="text-sm leading-relaxed text-[#55635A]">
-            {t(
-              'When a new woman opens your shared link, she fills out this application form with her phone number, Mtaa & house number, next of kin, and optional ID. Her permanent ID (next available:',
-              'Mwanachama mpya akifungua kiungo hiki, anajaza namba ya simu, mtaa na namba ya nyumba, ndugu wa karibu, na kitambulisho (si lazima). Namba yake (inayofuata:'
-            )}{' '}
-            <span className="font-mono font-semibold text-[#17231C]">{previewNextCode}</span>
-            {t(') is generated on the spot.', ') hutolewa papo hapo.')}
-          </p>
+</div>);}
 
-          <div className="rounded-2xl border border-[#E5DEC9] bg-white p-5 space-y-3 shadow-xs">
-            <div className="text-xs font-semibold text-[#17231C]">
-{t("Savings rules","Kanuni za akiba")}
-            </div>
-            <ul className="space-y-2 text-xs text-[#4B5850]">
-              <li className="flex items-start gap-2">
-                <Check className="h-3.5 w-3.5 text-[#165432] shrink-0 mt-0.5" aria-hidden="true" />
-<span>{t("Save TSh 30,000 monthly from January 2027.","Weka akiba ya angalau TSh 30,000 kila mwezi kuanzia Januari 2027.")}</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="h-3.5 w-3.5 text-[#165432] shrink-0 mt-0.5" aria-hidden="true" />
-<span>{t("January savings are due by 7 February 2027.","Mwisho wa kuweka akiba ya Januari ni tarehe 7 Februari 2027.")}</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="h-3.5 w-3.5 text-[#165432] shrink-0 mt-0.5" aria-hidden="true" />
-<span>{t("A missed deadline adds a TSh 5,000 fine.","Ukichelewa utatozwa faini ya TSh 5,000.")}</span>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <div className="lg:col-span-7">
-          {assignedNumber ? (
-            <div className="rounded-2xl border border-[#C6DFCF] bg-white p-6 space-y-5 shadow-xs">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#165432] text-white">
-                  <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-                </div>
-                <div>
-                  <div className="text-xs font-medium text-[#165432]">
-                    {t('Membership Confirmed · Group Notified', 'Uanachama Umethibitishwa · Kikundi Kimearifiwa')}
-                  </div>
-                  <h3 className="font-display text-xl font-bold text-[#17231C]">
-                    {t('Welcome to Tujenge Hub!', 'Karibu Tujenge Hub!')}
-                  </h3>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-[#E5DEC9] bg-[#FAF7F0] p-4 flex items-center justify-between">
-                <div>
-                  <div className="text-xs text-[#55635A]">{t('Your Automatic Member Number', 'Namba Yako ya Mwanachama')}</div>
-                  <div className="mt-0.5 font-mono text-2xl font-bold tabular-nums text-[#165432]">
-                    {assignedNumber}
-                  </div>
-                </div>
-                <div className="text-right">
-{t("Monthly savings","Akiba ya mwezi")}
-                  <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[#17231C]">
-TSh 30,000
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={onGoToPay}
-                  className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[#165432] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#114226] transition-colors"
-                >
-{t("Save TSh 30,000","Weka akiba ya TSh 30,000")}
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={onGoToMember}
-                  className="min-h-[44px] rounded-xl border border-[#E5DEC9] bg-white px-4 py-2.5 text-sm font-medium text-[#37463D] hover:bg-[#FAF7F0] transition-colors"
-                >
-                  {t('View My Passbook', 'Fungua Kijitabu')}
-                </button>
-              </div>
-            </div>
-          ) : currentMember ? (
-            <div className="rounded-2xl border border-[#E5DEC9] bg-white p-6 space-y-4 shadow-xs">
-              <div className="flex items-center justify-between border-b border-[#EFEAE0] pb-4">
-                <div>
-                  <div className="text-xs text-[#55635A]">{t('Already Registered', 'Umeshasajiliwa')}</div>
-                  <h3 className="font-display text-lg font-bold text-[#17231C]">
-                    {currentMember.fullName} ·{' '}
-                    <span className="font-mono text-[#165432]">{currentMember.memberNumber}</span>
-                  </h3>
-                </div>
-                <span className="text-xs font-semibold text-[#165432]">{t('Active Member', 'Mwanachama Hai')}</span>
-              </div>
-              <p className="text-sm text-[#55635A]">
-                {t(
-'Save at least TSh 30,000 each month starting January 2027. Pay by the 7th of the following month. Late fine: TSh 5,000.','Weka akiba ya angalau TSh 30,000 kila mwezi kuanzia Januari 2027. Lipa ifikapo tarehe 7 ya mwezi unaofuata. Faini ya kuchelewa ni TSh 5,000.'
-
-                )}{' '}
-                <span className="font-mono font-semibold text-[#17231C]">{previewNextCode}</span>.
-              </p>
-              <div className="flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  onClick={onGoToPay}
-                  className="min-h-[44px] rounded-xl bg-[#165432] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#114226] transition-colors"
-                >
-                  {t('Pay via Mobile Money', 'Lipa kwa Simu')}
-                </button>
-                <button
-                  type="button"
-                  onClick={onGoToMember}
-                  className="min-h-[44px] rounded-xl border border-[#E5DEC9] bg-white px-4 py-2.5 text-xs font-semibold text-[#37463D] hover:bg-[#FAF7F0] transition-colors"
-                >
-                  {t('Open My Passbook', 'Fungua Kijitabu Changu')}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <form
-              onSubmit={handleJoinSubmit}
-              className="rounded-2xl border border-[#E5DEC9] bg-white p-5 sm:p-6 space-y-4 shadow-xs"
-            >
-              <div className="flex items-center justify-between border-b border-[#EFEAE0] pb-3">
-                <h3 className="font-display text-base font-bold text-[#17231C]">
-                  {t('New Member Application Form', 'Fomu ya Maombi ya Mwanachama Mpya')}
-                </h3>
-                <span className="font-mono text-xs tabular-nums font-semibold text-[#165432]">
-                  {t('Next ID:', 'Ijayo:')} {previewNextCode}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="join-name" className="block text-xs font-medium text-[#37463D] mb-1.5">
-                    {t('Full Name *', 'Jina Kamili *')}
-                  </label>
-                  <input
-                    id="join-name"
-                    type="text"
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g. Fatuma Ally"
-                    className="w-full min-h-[44px] rounded-xl border border-[#DDD4BE] bg-white px-3 py-2 text-sm text-[#17231C] focus:border-[#165432] focus:outline-none focus:ring-2 focus:ring-[#165432]/20"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="join-phone" className="block text-xs font-medium text-[#37463D] mb-1.5">
-                    {t('Phone Number (Mobile Money) *', 'Namba ya Simu *')}
-                  </label>
-                  <input
-                    id="join-phone"
-                    type="tel"
-                    required
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+255 754 123 456"
-                    className="w-full min-h-[44px] rounded-xl border border-[#DDD4BE] bg-white px-3 py-2 font-mono text-sm text-[#17231C] focus:border-[#165432] focus:outline-none focus:ring-2 focus:ring-[#165432]/20"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="join-mtaa" className="block text-xs font-medium text-[#37463D] mb-1.5">
-                    {t('Mtaa & House Number *', 'Mtaa na Namba ya Nyumba *')}
-                  </label>
-                  <input
-                    id="join-mtaa"
-                    type="text"
-                    required
-                    value={mtaaHouseNumber}
-                    onChange={(e) => setMtaaHouseNumber(e.target.value)}
-                    placeholder="e.g. Sinza Mori, House No. 14"
-                    className="w-full min-h-[44px] rounded-xl border border-[#DDD4BE] bg-white px-3 py-2 text-sm text-[#17231C] focus:border-[#165432] focus:outline-none focus:ring-2 focus:ring-[#165432]/20"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="join-id" className="block text-xs font-medium text-[#37463D] mb-1.5">
-                    {t('National ID / NIDA (Optional)', 'Kitambulisho / NIDA (Si Lazima)')}
-                  </label>
-                  <input
-                    id="join-id"
-                    type="text"
-                    value={nationalId}
-                    onChange={(e) => setNationalId(e.target.value)}
-                    placeholder="Optional ID number"
-                    className="w-full min-h-[44px] rounded-xl border border-[#DDD4BE] bg-white px-3 py-2 font-mono text-sm text-[#17231C] focus:border-[#165432] focus:outline-none focus:ring-2 focus:ring-[#165432]/20"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="join-kin-name" className="block text-xs font-medium text-[#37463D] mb-1.5">
-                    {t('Next of Kin Full Name *', 'Jina la Mtu wa Karibu *')}
-                  </label>
-                  <input
-                    id="join-kin-name"
-                    type="text"
-                    required
-                    value={nextOfKinName}
-                    onChange={(e) => setNextOfKinName(e.target.value)}
-                    placeholder="e.g. Mariam Ally"
-                    className="w-full min-h-[44px] rounded-xl border border-[#DDD4BE] bg-white px-3 py-2 text-sm text-[#17231C] focus:border-[#165432] focus:outline-none focus:ring-2 focus:ring-[#165432]/20"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="join-kin-phone" className="block text-xs font-medium text-[#37463D] mb-1.5">
-                    {t('Next of Kin Phone *', 'Simu ya Mtu wa Karibu *')}
-                  </label>
-                  <input
-                    id="join-kin-phone"
-                    type="tel"
-                    required
-                    value={nextOfKinPhone}
-                    onChange={(e) => setNextOfKinPhone(e.target.value)}
-                    placeholder="+255 712 987 654"
-                    className="w-full min-h-[44px] rounded-xl border border-[#DDD4BE] bg-white px-3 py-2 font-mono text-sm text-[#17231C] focus:border-[#165432] focus:outline-none focus:ring-2 focus:ring-[#165432]/20"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <span className="block text-xs font-medium text-[#37463D] mb-1.5">
-                  {t('Preferred Mobile Money Network', 'Mtandao Unaoupendelea')}
-                </span>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 bg-[#EAE2D0] rounded-xl">
-                  {MOBILE_NETWORKS.map((net) => (
-                    <button
-                      key={net.id}
-                      type="button"
-                      onClick={() => setPreferredNetwork(net.id)}
-                      className={`min-h-[40px] rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                        preferredNetwork === net.id
-                          ? 'bg-white text-[#17231C] shadow-xs'
-                          : 'text-[#55635A] hover:text-[#17231C]'
-                      }`}
-                    >
-                      {net.id}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-<div className="rounded-2xl bg-[#165432] text-white p-5 leading-relaxed">{t("Save at least TSh 30,000 each month starting January 2027. Pay by the 7th of the following month. Late fine: TSh 5,000.","Weka akiba ya angalau TSh 30,000 kila mwezi kuanzia Januari 2027. Lipa ifikapo tarehe 7 ya mwezi unaofuata. Faini ya kuchelewa ni TSh 5,000.")}</div>
-
-              {error && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700"
-                >
-                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>{error}</span>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full min-h-[48px] flex items-center justify-center gap-2 rounded-xl bg-[#165432] px-4 py-3 text-sm font-semibold text-white hover:bg-[#114226] disabled:opacity-60 transition-colors"
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    {t('Assigning Member Number...', 'Inatoa Namba ya Mwanachama...')}
-                  </>
-                ) : user ? (
-                  <>
-                    <UserPlus className="h-4 w-4" aria-hidden="true" />
-                    {t('Join Tujenge Hub & Get Member No.', 'Jiunge na Upate Namba ya Mwanachama')}
-                  </>
-                ) : (
-                  <>
-                    <UserPlus className="h-4 w-4" aria-hidden="true" />
-                    {t('Sign In by Phone & Get Member No.', 'Ingia kwa Simu & Pata Namba')}
-                  </>
-                )}
-              </button>
-            </form>
-          )}
-        </div>
-      </section>
-
-    </div>
-  );
-}

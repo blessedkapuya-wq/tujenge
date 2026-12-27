@@ -33,6 +33,6 @@ export function onAuthStateChanged(_auth:unknown,fn:(user:User|null)=>void) {
  return ()=>{listeners.delete(fn);};
 }
 export async function signOutUser(){await api('/api/auth/logout',{});await refresh();}
-export async function authenticate(mode:string,phone:string,pin:string,email:string){await api('/api/auth/'+mode,{phone,pin,email});await refresh();}
+export async function authenticate(mode:string,phone:string,pin:string,email:string,fullName='',invite=''){await api('/api/auth/'+mode,{phone,pin,email,fullName,invite});if(pending)await pending;await refresh();}
 export function subscribe(fn:()=>void){updates.add(fn);void refresh().catch(console.error);const timer=setInterval(()=>{void refresh().catch(console.error);},12000);return ()=>{updates.delete(fn);clearInterval(timer);};}
 export function currentRecords(){return records;}

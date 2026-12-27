@@ -38,7 +38,7 @@ async function mutate(env:Env,fn:(store:any)=>Promise<any>){
 function rows(records:any,collection:string){return Object.entries(records).filter(([path])=>path.startsWith(collection+'/')&&path.split('/').length===2).map(([path,data]:any)=>({id:path.split('/')[1],...data}));}
 function string(value:any,max=4000){requireValue(typeof value==='string'&&value.length<=max,'Invalid text value.');return value.trim();}
 function amount(value:any,min=1,max=100000000){requireValue(typeof value==='number'&&Number.isSafeInteger(value)&&value>=min&&value<=max,'Enter a valid amount.');return value;}
-const memberActions=new Set(['joinVicobaGroup','fetchMemberPrivatePii','payWithMobileMoney','requestMemberLoan','ensureInitialGroupSeeded','sendMeetingReminderBroadcast']);
+const memberActions=new Set(['fetchMemberPrivatePii','payWithMobileMoney','requestMemberLoan','ensureInitialGroupSeeded','sendMeetingReminderBroadcast']);
 const adminActions=new Set(['verifyWeeklyContribution','returnWeeklyContribution','approvePendingLoan','declinePendingLoan','issueMemberLoan','addGroupDocument','deleteGroupDocument','addGroupMeeting','toggleMeetingStatus','applySundayFineToMember','sendSundayRollCallReminder','recordJamiiPayout','adjustOrReversePayment','relinkMemberPhoneAndUid']);
 function overdue(records:any,now=Date.now()){
  const due:{member:any,key:string,label:string}[]=[];
@@ -185,6 +185,12 @@ const application = {
    if(write){requireValue(request.method==='POST','Method not allowed.',405);requireValue(request.headers.get('Origin')===url.origin,'Request origin rejected.',403);requireValue(request.headers.get('Content-Type')?.startsWith('application/json'),'JSON is required.',415);}
    let body:any={};if(write){const raw=await request.text();requireValue(raw.length<32768,'Request is too large.',413);try{body=JSON.parse(raw);}catch{throw new HttpError(400,'Invalid request.');}}
    const user=await actor(request,env);
+   if(url.pathname==='/api/invite'&&write){
+    requireValue(user?.role==='admin','Admin permission required.',403);
+    const token=random(),key='_invites/'+await digest(token);
+    await mutate(env,async store=>{store.records[key]={active:true};});
+    return json({token});
+   }
    if(url.pathname==='/api/health')return json({ok:true,auth:'cloudflare-session',database:'sqlite'});
    if(url.pathname==='/api/workspace'&&!write){
 let store=await state(env);if(user&&overdue(store.records).length){await settle(env);store=await state(env);}
@@ -218,7 +224,23 @@ visible[path]={...group,memberCount,name:'Tujenge Hub',sharePriceTsh:30000,socia
     if(url.pathname.endsWith('/register')){
      requireValue(!user,'Sign out before creating another account.',409);
      const existing=await env.DB.prepare('SELECT id FROM tujenge_users WHERE phone=?').bind(phone).first();requireValue(!existing,'This number already has an account. Please sign in.',409);
-     const id=crypto.randomUUID();await env.DB.prepare('INSERT INTO tujenge_users(id,phone,email,role,display_name,secret_hash) VALUES(?,?,NULL,?,?,?)').bind(id,phone,'member',null,await hash(pin)).run();return session({id,phone,role:'member'},env);
+     const name=string(body.fullName,80).trim();
+     requireValue(name.length>=2,'Enter your full name.');
+     const key='_invites/'+await digest(string(body.invite,64));
+     const id=crypto.randomUUID(), secret=await hash(pin);
+     for(let attempt=0;attempt<5;attempt++){
+      const store=await state(env);
+      requireValue(store.records[key]?.active===true,'This invitation is invalid or already used. Ask the admin for a new link.',403);
+      delete store.records[key];
+      await createOperations(store).joinVicobaGroup({uid:id,fullName:name,phone,email:'',preferredNetwork:'' as any,nextOfKinName:'',nextOfKinPhone:'',mtaaHouseNumber:'',startingCommitmentShares:0});
+      // Both statements run in one SQLite transaction. A stale revision writes neither.
+      const result=await env.DB.batch([
+       env.DB.prepare("INSERT INTO tujenge_users(id,phone,email,role,display_name,secret_hash) SELECT ?,?,NULL,'member',?,? FROM tujenge_app_state WHERE id=1 AND revision=?").bind(id,phone,name,secret,store.revision),
+       env.DB.prepare('UPDATE tujenge_app_state SET payload=?,revision=revision+1 WHERE id=1 AND revision=?').bind(JSON.stringify(store.records),store.revision)
+      ]);
+      if(result[1].meta.changes===1)return session({id,phone,display_name:name,role:'member'},env);
+     }
+     throw new HttpError(409,'Please try again.');
     }
     const account=await env.DB.prepare(admin?'SELECT * FROM tujenge_users WHERE email=? AND role=\'admin\'':'SELECT * FROM tujenge_users WHERE phone=? AND role=\'member\'').bind(identity).first();
     const valid=await verify(pin,account?.secret_hash||('0'.repeat(64)+'.'+'0'.repeat(64)));
