@@ -644,7 +644,7 @@ const shareUrl=window.location.origin+'/';
         </div>
       )}
 
-      <main className="flex-1 mx-auto max-w-6xl w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-28 md:pb-8">
+      <main className="flex-1 mx-auto max-w-6xl w-full px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-28 md:pb-8">
         {user&&(isAdmin||currentMember)&&['overview','admin','member'].includes(view)&&<GroupSavings members={members} payments={payments}/>}
         {currentMember && (view==='overview'||view==='alerts') && <SavingsProgress member={currentMember} payments={payments} compact/>}
         {view === 'overview' && (

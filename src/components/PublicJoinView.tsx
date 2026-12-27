@@ -23,7 +23,7 @@ import {
   formatTsh,
 } from '../types/vicoba';
 
-const FOUNDERS_HERO_IMG = '/src/assets/images/tujenge_founders_hero_1794758772143.jpg';
+
 
 interface PublicJoinViewProps {
   group: VicobaGroup | null;
@@ -47,13 +47,13 @@ export default function PublicJoinView({
   onGoToResources,
 }: PublicJoinViewProps) {
   const { t } = useLang();
-  const [heroFailed, setHeroFailed] = useState(false);
+
 const [help,setHelp]=useState(false); const sundayFine=5000;
 
   return (
     <div className="space-y-8">
       {/* Hero Split */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
         <div className="lg:col-span-6 flex flex-col justify-center space-y-5">
           <div className="text-xs font-semibold text-[#165432]">
 {t("Founded by Kapuya\u2019s","Ilianzishwa na familia ya Kapuya")}
@@ -83,35 +83,10 @@ const [help,setHelp]=useState(false); const sundayFine=5000;
 
         </div>
 
-        <div className="lg:col-span-6">
-          <div className="h-full min-h-[220px] sm:min-h-[260px] overflow-hidden rounded-2xl border border-[#E5DEC9] bg-white shadow-xs">
-            {!heroFailed ? (
-              <img
-                src={FOUNDERS_HERO_IMG}
-                alt="Four women founders reviewing their savings ledger and mobile phone together"
-                referrerPolicy="no-referrer"
-                onError={() => setHeroFailed(true)}
-                className="h-full w-full object-cover aspect-video lg:aspect-auto"
-              />
-            ) : (
-              <div className="h-full min-h-[220px] flex flex-col items-center justify-center bg-[#FAF7F0] p-8 text-center">
-                <div className="font-display text-base font-semibold text-[#17231C]">
-                  Tujenge Hub
-                </div>
-                <p className="mt-1 text-xs text-[#55635A]">
-Tujenge Hub · Tanzania
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* Group Rules Strip */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 rounded-2xl border border-[#E5DEC9] bg-white p-5 shadow-xs">
+      <section className="lg:col-span-6 grid grid-cols-2 items-center gap-4 sm:gap-6 rounded-2xl border border-[#E5DEC9] bg-white p-5 shadow-xs">
         <div>
 {t("Monthly savings","Akiba ya mwezi")}
-          <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#165432]">
+          <div className="mt-1 font-mono text-base sm:text-lg font-bold tabular-nums text-[#165432]">
 TSh 30,000
           </div>
           <div className="mt-0.5 font-mono text-[11px] tabular-nums text-[#55635A]">
@@ -120,7 +95,7 @@ TSh 30,000
         </div>
         <div>
 {t("Late payment","Malipo yaliyochelewa")}
-          <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#C86D14]">
+          <div className="mt-1 font-mono text-base sm:text-lg font-bold tabular-nums text-[#C86D14]">
             {formatTsh(sundayFine)} {t('Fine', 'Faini')}
           </div>
           <div className="mt-0.5 text-[11px] text-[#55635A]">
@@ -129,7 +104,7 @@ TSh 30,000
         </div>
         <div>
 {t("Deadline","Mwisho wa malipo")}
-          <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#17231C]">
+          <div className="mt-1 font-mono text-base sm:text-lg font-bold tabular-nums text-[#17231C]">
 {t("7th of next month","Tarehe 7 mwezi unaofuata")}
           </div>
           <div className="mt-0.5 text-[11px] text-[#55635A]">
@@ -138,7 +113,7 @@ TSh 30,000
         </div>
         <div>
           <div className="text-xs text-[#55635A]">{t('Active Members', 'Wanachama Hai')}</div>
-          <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#17231C]">
+          <div className="mt-1 font-mono text-base sm:text-lg font-bold tabular-nums text-[#17231C]">
             {group?.memberCount ?? 0} {group?.memberCount===1?t('Member','Mwanachama'):t('Members','Wanachama')}
           </div>
           <button
@@ -151,6 +126,5 @@ TSh 30,000
           </button>
         </div>
       </section>
-
+</section>
 </div>);}
-
