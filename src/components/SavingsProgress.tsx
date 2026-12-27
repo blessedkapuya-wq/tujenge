@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {currentRecords,subscribe} from '../lib/session';
+import {api,refresh,currentRecords,subscribe} from '../lib/session';
 import {useLang} from '../lib/i18n';
 import {formatTsh,getTimestampMs,getCurrentWeekWindow,type MemberLedger,type MobilePayment} from '../types/vicoba';
 
@@ -28,11 +28,18 @@ export default function SavingsProgress({member,payments,compact=false}:{member:
  const [y,q]=selection.split('-').map(Number);
  const annual=savingsYear(year,member,payments,records,now);
  const saved=annual.reduce((sum,m)=>sum+m.total,0);
- const rows=savingsYear(y,member,payments,records,now).slice(q*3,q*3+3);
+ const [fullYear,setFullYear]=useState(false);
+ const [noticeText,setNoticeText]=useState('');
+ const all=savingsYear(y,member,payments,records,now);
+ const rows=fullYear?all:all.slice(q*3,q*3+3);
+ async function consent(enabled:boolean){
+  try{await api('/api/whatsapp',{enabled});await refresh();setNoticeText(t('Preference saved','Imehifadhiwa'))}
+  catch(e){setNoticeText(String(e))}
+ }
  const active=savingsYear(Number(period.weekLabel.slice(0,4)),member,payments,records,now).find(m=>m.start===period.startMs)!;
  const labels:Record<string,string>={paid:t('Verified','Imethibitishwa'),pending:t('Under review','Inakaguliwa'),due:t('Due','Inasubiri malipo'),late:t('Overdue','Imechelewa'),future:t('Upcoming','Inakuja'),prior:t('Before joining','Kabla ya kujiunga'),returned:t('Correction needed','Rekebisha')};
  const tone=(s:string)=>s==='paid'?'bg-green-100 text-green-900':s==='late'||s==='returned'?'bg-red-100 text-red-900':s==='due'||s==='pending'?'bg-yellow-100 text-yellow-900':'bg-stone-100 text-stone-600';
- const title=member.memberNumber+' · Q'+(q+1)+' '+y;
+ const title=member.memberNumber+' · '+(fullYear?'January – December':'Q'+(q+1))+' '+y;
  const subtotal=rows.reduce((s,m)=>s+m.total,0);
  const missed=[...(year>2027?savingsYear(year-1,member,payments,records,now):[]),...annual].filter(m=>m.state==='late');
  const notice=missed.length?<p className="rounded-xl bg-red-100 text-red-900 p-3 text-sm">{t('Missed savings deadlines','Miezi ambayo malipo yalichelewa')} · {missed.map(m=>m.month).join(', ')}</p>:null;
@@ -42,7 +49,7 @@ export default function SavingsProgress({member,payments,compact=false}:{member:
  function download(){
   const table=[['Tujenge Hub',title],['Month / Mwezi','Deadline / Mwisho','Verified savings (TZS)','Status'],...rows.map(m=>[m.month,m.due,m.total,labels[m.state]]),['Total / Jumla','',subtotal,'']];
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+table.map(r=>r.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
-  a.download='Tujenge-'+member.memberNumber+'-'+y+'-Q'+(q+1)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  a.download='Tujenge-'+member.memberNumber+'-'+y+(fullYear?'-annual':'-Q'+(q+1))+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
  }
  return <section className="space-y-3">
  {notice}{reminder}
@@ -52,12 +59,15 @@ export default function SavingsProgress({member,payments,compact=false}:{member:
  <progress className="w-full accent-green-800" max={target} value={Math.min(saved,target)}/>
  <p className="text-sm">{saved>=target?t('Goal reached','Umefikia lengo'):t('Remaining','Imebaki')+' · '+formatTsh(target-saved)}</p>
  </div>
- <div id="quarterly-savings" className="rounded-2xl bg-white border p-5 space-y-4">
+ <label className="block p-4 bg-white rounded-xl"><input type="checkbox" checked={!!records['_consent/'+member.id]?.enabled} onChange={e=>consent(e.target.checked)}/> {t('I agree to receive monthly Tujenge Hub WhatsApp payment reminders at my registered number. Uncheck to stop.','Nakubali kupokea vikumbusho vya malipo kwa WhatsApp kila mwezi. Ondoa tiki kusitisha.')} <small role="status">{noticeText}</small></label>
+ <div id="quarterly-savings"  className="rounded-2xl bg-white border p-5 space-y-4">
  <style>{'@media print {body * {visibility:hidden} #quarterly-savings,#quarterly-savings * {visibility:visible} #quarterly-savings {position:absolute;inset:0 auto auto 0;width:100%;border:none} #quarterly-savings button,#quarterly-savings select {display:none}}'}</style>
- <h2 className="font-bold">Tujenge Hub · {t('Quarterly savings statement','Taarifa ya akiba ya robo mwaka')}</h2>
+ <h2 className="font-bold">Tujenge Hub · {fullYear?t('Annual savings summary','Muhtasari wa akiba ya mwaka'):t('Quarterly savings statement','Taarifa ya akiba ya robo mwaka')}</h2>
  <p>{member.fullName} · {title}</p>
+ <button className="underline mr-3" onClick={()=>setFullYear(!fullYear)}>{fullYear?t('Quarterly view','Robo mwaka'):t('Year-end summary','Muhtasari wa mwaka')}</button>
+ {fullYear&&<p>{t('Goal','Lengo')} · {formatTsh(target)} · {Math.floor(100*subtotal/target)}% · {rows.filter(m=>m.state==='paid').length}/12 {t('months paid','miezi iliyolipwa')}</p>}
  <select aria-label={t('Quarter','Robo mwaka')} className="border rounded-lg p-2" value={selection} onChange={e=>select(e.target.value)}>
- {Array.from({length:(year-2027+1)*4},(_,i)=><option key={i} value={(2027+Math.floor(i/4))+'-'+i%4}>Q{i%4+1} · {2027+Math.floor(i/4)}</option>)}</select>
+ {Array.from({length:(year-2027+1)*4},(_,i)=><option hidden={fullYear&&i%4!==q} key={i} value={(2027+Math.floor(i/4))+'-'+i%4}>{fullYear?'':'Q'+(i%4+1)+' · '}{2027+Math.floor(i/4)}</option>)}</select>
  {rows.map(m=><div className="border-t pt-3 flex flex-wrap items-center justify-between gap-2 text-sm" key={m.month}>
  <div><b>{m.month}</b><p>{t('Deadline','Mwisho')} · {m.due}</p></div>
  <span className={'rounded-full px-3 py-1 '+tone(m.state)}>{labels[m.state]}</span><b>{formatTsh(m.total)}</b></div>)}
@@ -65,4 +75,17 @@ export default function SavingsProgress({member,payments,compact=false}:{member:
  <div className="flex gap-3 flex-wrap"><button onClick={download} className="bg-[#165432] text-white rounded-lg p-3">{t('Download CSV','Pakua CSV')}</button>
  <button className="border rounded-lg p-3" onClick={()=>window.print()}>{t('Print / Save PDF','Chapisha / Hifadhi PDF')}</button></div>
  </div></section>
+}
+
+export function GroupSavings({members,payments}:{members:MemberLedger[];payments:MobilePayment[]}){
+ const {t}=useLang();
+ const year=Math.max(2027,new Date(Date.now()+east).getUTCFullYear());
+ const people=members.filter(m=>m.status==='active');
+ const total=people.reduce((sum,m)=>sum+savingsYear(year,m,payments,{},Date.now()).reduce((a,b)=>a+b.total,0),0);
+ const goal=people.length*target;
+ if(!goal)return null;
+ return <div className="rounded-2xl bg-white border p-5 mb-4"><h2 className="font-semibold">{t('Group savings','Akiba ya kikundi')} · {year} · {people.length} {t('active','hai')}</h2>
+ <p className="font-bold text-lg">{formatTsh(total)} / {formatTsh(goal)} · {Math.floor(100*total/goal)}%</p>
+ <progress className="w-full accent-green-800" max={goal} value={Math.min(total,goal)}/>
+ <p className="text-xs">{t('Based on active members and verified deposits only.','Inajumuisha wanachama hai na akiba iliyothibitishwa pekee.')}</p></div>
 }

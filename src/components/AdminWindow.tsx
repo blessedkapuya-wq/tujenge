@@ -1,3 +1,4 @@
+import SavingsAdmin from './SavingsAdmin';
 import {api,refresh,currentRecords,subscribe} from '../lib/session';
 import { useMemo, useState, useEffect } from 'react';
 import {
@@ -575,6 +576,7 @@ const ms=p.contributionWeekStartMs??getTimestampMs(p.createdAt);
 
 <div className="rounded-2xl bg-[#165432] text-white p-6">{t("Total member savings","Jumla ya akiba")}<p className="text-3xl font-bold">{formatTsh(totalMemberHisaTsh)}</p></div>
 
+      <SavingsAdmin members={members} payments={payments} records={allRecords}/>
       {!!invites.length&&<details className="bg-white border rounded-xl p-4">
        <summary className="cursor-pointer font-semibold">{t('Unused invitations','Mialiko ambayo haijatumika')} ({invites.length})</summary>
        {invites.map(([key,v])=><div key={key} className="flex items-center justify-between border-t mt-3 pt-3 text-sm">
@@ -621,15 +623,7 @@ const ms=p.contributionWeekStartMs??getTimestampMs(p.createdAt);
                 : t('Send Monthly Reminder', 'Tuma Ukumbusho wa mwezi')}
             </button>
 
-            <a
-              href={buildWhatsAppUrl(sundayWhatsAppMsg)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-[#C6DFCF] bg-[#E8F1EB] px-3.5 py-2 text-xs font-semibold text-[#165432] hover:bg-[#DCEBDF] whitespace-nowrap"
-            >
-              <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-              {t('WhatsApp Reminder', 'Tuma WhatsApp')}
-            </a>
+            
           </div>
         </div>
 

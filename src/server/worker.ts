@@ -28,10 +28,49 @@ async function limit(env:Env,key:string,max:number,seconds:number){
  requireValue(row.count<=max,'Too many attempts. Please try again later.',429);
 }
 async function state(env:Env){const row=await env.DB.prepare('SELECT payload,revision FROM tujenge_app_state WHERE id=1').first();requireValue(row,'The ledger is not initialized.',503);return {records:JSON.parse(row.payload),revision:row.revision};}
-async function mutate(env:Env,fn:(store:any)=>Promise<any>){
+const tracked=['totalSavedTsh','totalShares','socialFundTsh','activeLoanBalanceTsh','activeLoanId','totalLoanRepaidTsh','totalFinesTsh','unpaidFineTsh','lastPaymentAt','totalGroupPoolTsh','totalLoanOutTsh'];
+function balances(records:any){
+ const out:any={};
+ for(const [key,value] of Object.entries(records) as any){
+  if(/^(members|groups)\/[^/]+$/.test(key))out[key]=Object.fromEntries(tracked.filter(k=>k in value).map(k=>[k,value[k]]));
+  if(/^(payments|payment_adjustments|loans|jamii_payouts|weekly_confirmations|_monthly)\//.test(key))out[key]=value;
+ }
+ return out;
+}
+function recover(records:any,old:any){
+ const current=balances(records);
+ for(const key of Object.keys(current)){
+  if(/^(members|groups)\//.test(key)){
+   if(!old[key]){requireValue(!Object.values(current[key]).some(Boolean),'A newer member has financial activity. Choose a more recent backup.',409);continue;}
+   for(const field of tracked)delete records[key][field];
+   Object.assign(records[key],old[key]);
+  }else delete records[key];
+ }
+ for(const key of Object.keys(old))if(!/^(members|groups)\//.test(key))records[key]=old[key];
+}
+function eventDetail(before:any,after:any){
+ const changes:string[]=[];
+ for(const k of new Set([...Object.keys(before),...Object.keys(after)])){
+  if(JSON.stringify(before[k])===JSON.stringify(after[k]))continue;
+  if(k.startsWith('members/')){
+   for(const f of ['totalSavedTsh','unpaidFineTsh','totalFinesTsh','activeLoanBalanceTsh'])if((before[k]?.[f]||0)!==(after[k]?.[f]||0))changes.push((after[k]?.memberNumber||'')+' '+f+': '+(before[k]?.[f]||0)+' → '+(after[k]?.[f]||0));
+   if(before[k]?.uid!==after[k]?.uid)changes.push(after[k]?.memberNumber+' account link');
+  }else if(k.startsWith('_invites/'))changes.push('Invitation #'+k.slice(-6));
+  else if(!k.startsWith('_')&&!k.includes('/private/')&&!k.startsWith('notifications/'))changes.push(k+' '+(!before[k]?'added':!after[k]?'removed':'updated'));
+ }
+ return changes.join(' · ').slice(0,650);
+}
+async function mutate(env:Env,fn:(store:any)=>Promise<any>,actor='System',event='Monthly fine'){
  for(let attempt=0;attempt<5;attempt++){
-  const store=await state(env);const result=await fn(store);
-  const saved=await env.DB.prepare('UPDATE tujenge_app_state SET payload=?,revision=revision+1 WHERE id=1 AND revision=?').bind(JSON.stringify(store.records),store.revision).run();
+  const store=await state(env);const prior=structuredClone(store.records);const result=await fn(store);
+  if(JSON.stringify(prior)===JSON.stringify(store.records))return result;
+  const snapshot=JSON.stringify(balances(prior));
+  const changed=snapshot!==JSON.stringify(balances(store.records));
+  const [,saved]=await env.DB.batch([
+   env.DB.prepare('INSERT INTO savings_history(rev,at,actor,event,detail,snapshot) SELECT revision,?,?,?,?,? FROM tujenge_app_state WHERE id=1 AND revision=?').bind(Date.now(),actor,event,eventDetail(prior,store.records),changed?snapshot:null,store.revision),
+   env.DB.prepare('UPDATE tujenge_app_state SET payload=?,revision=revision+1 WHERE id=1 AND revision=?').bind(JSON.stringify(store.records),store.revision),
+   env.DB.prepare('UPDATE savings_history SET snapshot=NULL WHERE snapshot IS NOT NULL AND rev NOT IN (SELECT rev FROM savings_history WHERE snapshot IS NOT NULL ORDER BY rev DESC LIMIT 30)')
+  ]);
   if(saved.meta.changes===1)return result;
  }throw new HttpError(409,'The ledger changed while saving. Please try again.');
 }
@@ -156,7 +195,7 @@ payment.verifiedBy=user.id;payment.monthlySavings=!!pending.monthlySavings;
    requireValue(!rows(store.records,'members').some((other:any)=>other.uid===p.newUid&&other.id!==m.id),'That account is already linked to another member.');
   }
   return operations[name](...args);
- });
+ },user.id,name);
 }
 async function scheduler(env:Env,user:any,pathname:string,body:any){
  requireValue(user?.role==='admin','Admin permission required.',403);
@@ -174,7 +213,7 @@ const messages={en:'Save TSh 30,000 by the 7th of the following month. Late fine
    store.records['notifications/'+entry.id]={senderUid:user.id,eventType:'meeting_reminder',title:'Tujenge Hub Reminder',message:messages.en,recipientCount:rows(store.records,'members').length,createdAt:{__timestamp:Date.now()}};
   }
   return {eatNow:{dateStr:eat.toISOString().slice(0,10),weekday:new Intl.DateTimeFormat('en-GB',{weekday:'short',timeZone:'Africa/Dar_es_Salaam'}).format(now),hour:eat.getUTCHours(),minute:eat.getUTCMinutes(),label},config,history,webhookConfigured:false,previewMessages:messages,messages,entry};
- });
+ },user.id,'Reminder settings');
 }
 const application = {
  async fetch(request:Request,env:Env):Promise<Response>{
@@ -185,6 +224,30 @@ const application = {
    if(write){requireValue(request.method==='POST','Method not allowed.',405);requireValue(request.headers.get('Origin')===url.origin,'Request origin rejected.',403);requireValue(request.headers.get('Content-Type')?.startsWith('application/json'),'JSON is required.',415);}
    let body:any={};if(write){const raw=await request.text();requireValue(raw.length<32768,'Request is too large.',413);try{body=JSON.parse(raw);}catch{throw new HttpError(400,'Invalid request.');}}
    const user=await actor(request,env);
+   if(url.pathname==='/api/whatsapp'&&write){
+    requireValue(user?.role==='member'&&typeof body.enabled==='boolean','Member consent required.',403);
+    await mutate(env,async store=>{
+     const member=rows(store.records,'members').find(m=>m.uid===user.id);
+     requireValue(member,'Membership required.',403);
+     store.records['_consent/'+member.id]={enabled:body.enabled,uid:user.id,at:Date.now()};
+    },user.id,'WhatsApp preferences');
+    return json({ok:true});
+   }
+   if(url.pathname==='/api/history'){
+    requireValue(user?.role==='admin','Admin permission required.',403);
+    if(write){
+     const rev=amount(body.rev,0),expected=amount(body.expected,0);
+     const saved=await env.DB.prepare('SELECT snapshot FROM savings_history WHERE rev=?').bind(rev).first();
+     requireValue(saved?.snapshot,'Backup unavailable.',404);
+     await mutate(env,async store=>{
+      requireValue(store.revision===expected,'Records changed. Reload history before restoring.',409);
+      recover(store.records,JSON.parse(saved.snapshot));
+     },user.id,'Restore before #'+rev);
+     return json({ok:true});
+    }
+    const query=await env.DB.prepare("SELECT revision,(SELECT json_group_array(json_object('rev',rev,'at',at,'actor',actor,'event',event,'detail',detail,'backup',available)) FROM (SELECT rev,at,actor,event,detail,snapshot IS NOT NULL AS available FROM savings_history WHERE snapshot IS NOT NULL OR rev IN (SELECT rev FROM savings_history ORDER BY rev DESC LIMIT 100) ORDER BY rev DESC)) AS log FROM tujenge_app_state WHERE id=1").first();
+    return json({revision:query.revision,log:JSON.parse(query.log)});
+   }
    if(url.pathname==='/api/invite'&&write){
     requireValue(user?.role==='admin','Admin permission required.',403);
     if(body.revoke){
@@ -193,11 +256,11 @@ const application = {
       const key='_invites/'+inviteId;
       requireValue(store.records[key]?.active,'Invitation already used or revoked.',409);
       delete store.records[key];
-     });
+     },user.id,'Revoke invitation');
      return json({revoked:true});
     }
     const token=random(),key='_invites/'+await digest(token);
-    await mutate(env,async store=>{store.records[key]={active:true,created:Date.now()};});
+    await mutate(env,async store=>{store.records[key]={active:true,created:Date.now()};},user.id,'Create invitation');
     return json({token,id:key.slice(9)});
    }
    if(url.pathname==='/api/health')return json({ok:true,auth:'cloudflare-session',database:'sqlite'});
@@ -213,6 +276,7 @@ let store=await state(env);if(user&&overdue(store.records).length){await settle(
      if(parts.length!==2)continue;
      const [collection]=parts;
  if(collection==='documents'&&data.category==='Policy'&&/loan|mkopo|mikopo|weekly|wiki|sunday|jumapili|hisa|jamii/i.test(data.title))continue;
+     if(collection==='_consent'&&user&&data.uid===store.records['members/'+parts[1]]?.uid&&(user.role==='admin'||user.id===data.uid))visible[path]=data;
      if(collection==='_invites'&&user?.role==='admin'&&data.active)visible[path]={created:data.created||0};
      if(collection==='groups'){
       const group=canViewLedger?data:Object.fromEntries(publicGroupFields.map(field=>[field,data[field]]));
@@ -245,10 +309,11 @@ visible[path]={...group,memberCount,name:'Tujenge Hub',sharePriceTsh:30000,socia
       await createOperations(store).joinVicobaGroup({uid:id,fullName:name,phone,email:'',preferredNetwork:'' as any,nextOfKinName:'',nextOfKinPhone:'',mtaaHouseNumber:'',startingCommitmentShares:0});
       // Both statements run in one SQLite transaction. A stale revision writes neither.
       const result=await env.DB.batch([
+       env.DB.prepare('INSERT INTO savings_history(rev,at,actor,event,detail) SELECT revision,?,?,?,? FROM tujenge_app_state WHERE id=1 AND revision=?').bind(Date.now(),id,'Member joined',store.records['members/mem-'+id].memberNumber,store.revision),
        env.DB.prepare("INSERT INTO tujenge_users(id,phone,email,role,display_name,secret_hash) SELECT ?,?,NULL,'member',?,? FROM tujenge_app_state WHERE id=1 AND revision=?").bind(id,phone,name,secret,store.revision),
        env.DB.prepare('UPDATE tujenge_app_state SET payload=?,revision=revision+1 WHERE id=1 AND revision=?').bind(JSON.stringify(store.records),store.revision)
       ]);
-      if(result[1].meta.changes===1)return session({id,phone,display_name:name,role:'member'},env);
+      if(result[2].meta.changes===1)return session({id,phone,display_name:name,role:'member'},env);
      }
      throw new HttpError(409,'Please try again.');
     }
@@ -269,7 +334,7 @@ visible[path]={...group,memberCount,name:'Tujenge Hub',sharePriceTsh:30000,socia
     requireValue(user?.role==='admin','Admin permission required.',403);await limit(env,'reset:'+user.id,10,900);
     const phone=normalizeTzPhone(String(body.phone||''));const pin=String(body.pin||'');requireValue(/^\d{6}$/.test(pin),'Use a 6-digit PIN.');
     const target=await env.DB.prepare("SELECT id FROM tujenge_users WHERE phone=? AND role='member'").bind(phone).first();requireValue(target,'Member account not found.',404);
-    await env.DB.batch([env.DB.prepare('UPDATE tujenge_users SET secret_hash=? WHERE id=?').bind(await hash(pin),target.id),env.DB.prepare('DELETE FROM tujenge_sessions WHERE user_id=?').bind(target.id)]);
+    await env.DB.batch([env.DB.prepare("INSERT INTO savings_history(rev,at,actor,event,detail) SELECT revision,?,?,?,? FROM tujenge_app_state WHERE id=1").bind(Date.now(),user.id,'Reset member PIN',target.id),env.DB.prepare('UPDATE tujenge_app_state SET revision=revision+1 WHERE id=1'),env.DB.prepare('UPDATE tujenge_users SET secret_hash=? WHERE id=?').bind(await hash(pin),target.id),env.DB.prepare('DELETE FROM tujenge_sessions WHERE user_id=?').bind(target.id)]);
     return json({ok:true});
    }
    if(url.pathname==='/api/action'&&write){const result=await action(env,user,body);if(body.action==='joinVicobaGroup'&&user)await env.DB.prepare('UPDATE tujenge_users SET display_name=? WHERE id=?').bind(String(body.args[0].fullName).trim().slice(0,80),user.id).run();return json({result:result??null});}

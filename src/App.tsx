@@ -1,4 +1,4 @@
-import SavingsProgress from './components/SavingsProgress';
+import SavingsProgress,{GroupSavings} from './components/SavingsProgress';
 import AccountSecurity from './components/AccountSecurity';
 import WeeklyConfirmations from './components/WeeklyConfirmations';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -645,6 +645,7 @@ const shareUrl=window.location.origin+'/';
       )}
 
       <main className="flex-1 mx-auto max-w-6xl w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-28 md:pb-8">
+        {user&&(isAdmin||currentMember)&&['overview','admin','member'].includes(view)&&<GroupSavings members={members} payments={payments}/>}
         {currentMember && (view==='overview'||view==='alerts') && <SavingsProgress member={currentMember} payments={payments} compact/>}
         {view === 'overview' && (
           <PublicJoinView

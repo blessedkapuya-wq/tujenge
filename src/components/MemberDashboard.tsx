@@ -316,7 +316,7 @@ const sharePrice=30000,socialFundPrice=0,weeklyMinTsh=30000,sundayFineTsh=5000;
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#17231C]">
-            Karibu, {firstName}
+            {t('Welcome','Karibu')}, {firstName}!
           </h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
             <span className="rounded-lg bg-[#E4EDE7] px-2.5 py-1 font-mono font-semibold text-[#165432]">
@@ -337,6 +337,7 @@ const sharePrice=30000,socialFundPrice=0,weeklyMinTsh=30000,sundayFineTsh=5000;
 
 <div className="rounded-2xl bg-[#165432] text-white p-6"><p>{t("My savings","Akiba yangu")}</p><strong className="text-3xl">{formatTsh(currentMember.totalSavedTsh)}</strong></div>
 
+      {currentMember.totalSavedTsh===0&&<p className="rounded-xl bg-green-50 p-4">{t('Welcome to Tujenge Hub','Karibu Tujenge Hub')}, {firstName}. {t('Your member number is','Namba yako ni')} <b>{currentMember.memberNumber}</b>. {t('Your first step is to save TSh 30,000 and submit your payment confirmation.','Anza kwa kuweka akiba ya TSh 30,000 na kutuma uthibitisho wa malipo.')}</p>}
       <SavingsProgress member={currentMember} payments={payments}/>
       {/* Unpaid Fine Banner (if applicable) */}
       {(currentMember.unpaidFineTsh || 0) > 0 && (
