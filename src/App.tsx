@@ -590,7 +590,7 @@ export default function App() {
             </div>
           ) : (
             <span>
-              {t('Tujenge Hub VICOBA · Weekly Sunday Min 12,000 TSH', 'Tujenge Hub VICOBA · Kila Jumapili Angalau 12,000 TSH')}
+{t("Tujenge Hub \u00b7 Monthly Contribution Min 30,000 TSH","Tujenge Hub \u00b7 Mchango wa mwezi angalau TSh 30,000")}
             </span>
           )}
 
@@ -784,8 +784,8 @@ export default function App() {
 
       <footer className="hidden md:block border-t border-[#E5DEC9] bg-[#FAF7F0] py-6">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[#55635A]">
-          <div className="font-display font-semibold text-[#165432]">Tujenge Hub VICOBA</div>
-          <div>Currency: Tanzanian Shillings (TSH) · Sunday Weekly 12,000 TSH · Quarterly 3-Month Meetings</div>
+<div>Tujenge Hub · Monthly savings · TSh 30,000</div>
+
         </div>
       </footer>
 

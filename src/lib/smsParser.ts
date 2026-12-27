@@ -14,14 +14,14 @@ export const SAMPLE_PAYMENT_SMS: {
   text: string;
 }[] = [
   {
-    label: 'M-Pesa (12,000 Min)',
+    label: 'M-Pesa (30,000 Min)',
     provider: 'M-Pesa',
-    text: 'RL94K2M81P Confirmed. Tsh12,000.00 sent to TUJENGE HUB 5548920 on 15/11/26 at 10:42 AM. New M-Pesa balance is Tsh120,000.00.',
+    text: 'RL94K2M81P Confirmed. Tsh30,000.00 sent to TUJENGE HUB 5548920 on 15/11/26 at 10:42 AM. New M-Pesa balance is Tsh120,000.00.',
   },
   {
-    label: 'M-Pesa Swahili / Wakala (12,000)',
+    label: 'M-Pesa Swahili / Wakala (30,000)',
     provider: 'M-Pesa',
-    text: 'RL98W4K20N Imethibitishwa. Umelipa Tsh 12,000.00 kwenda TUJENGE HUB kwa Wakala 448120. Ada Tsh 0. Salio jipya la M-Pesa ni Tsh 82,000.00.',
+    text: 'RL98W4K20N Imethibitishwa. Umelipa Tsh 30,000.00 kwenda TUJENGE HUB kwa Wakala 448120. Ada Tsh 0. Salio jipya la M-Pesa ni Tsh 82,000.00.',
   },
   {
     label: 'Mixx by Yas (22,000 · Extra Hisa)',
@@ -34,9 +34,9 @@ export const SAMPLE_PAYMENT_SMS: {
     text: 'Muamala umekamilika. Tsh 24,000 imetumwa kwa TUJENGE HUB 6120938. TID: PP261115.1422.A01234. Salio jipya Tsh 64,500.',
   },
   {
-    label: 'Halopesa (12,000 Min)',
+    label: 'Halopesa (30,000 Min)',
     provider: 'Halopesa',
-    text: 'Halopesa: Umelipa Tsh 12,000 kwenda TUJENGE HUB (901122). Namba ya muamala: HP2611159912. Salio jipya ni Tsh 58,000.',
+    text: 'Halopesa: Umelipa Tsh 30,000 kwenda TUJENGE HUB (901122). Namba ya muamala: HP2611159912. Salio jipya ni Tsh 58,000.',
   },
 ];
 

@@ -30,28 +30,28 @@ export const MOBILE_NETWORKS: MobileNetworkInfo[] = [
     label: 'M-Pesa (Vodacom)',
     ussd: '*150*00#',
     tillNumber: '5548920',
-    accountLabel: 'Tujenge Hub VICOBA',
+    accountLabel: 'Tujenge Hub',
   },
   {
     id: 'Mixx by Yas',
     label: 'Mixx by Yas (Tigo Pesa)',
     ussd: '*150*01#',
     tillNumber: '8823104',
-    accountLabel: 'Tujenge Hub VICOBA',
+    accountLabel: 'Tujenge Hub',
   },
   {
     id: 'Airtel Money',
     label: 'Airtel Money',
     ussd: '*150*60#',
     tillNumber: '6120938',
-    accountLabel: 'Tujenge Hub VICOBA',
+    accountLabel: 'Tujenge Hub',
   },
   {
     id: 'Halopesa',
     label: 'Halopesa',
     ussd: '*150*88#',
     tillNumber: '7412901',
-    accountLabel: 'Tujenge Hub VICOBA',
+    accountLabel: 'Tujenge Hub',
   },
 ];
 
@@ -287,41 +287,19 @@ export function formatTimestamp(ts: unknown): string {
   return 'Just now';
 }
 
-export function getNextSundayInfo(from = new Date()): {
-  dateStr: string;
-  daysUntil: number;
-  isTodaySunday: boolean;
-} {
-  const day = from.getDay(); // 0 = Sunday
-  const daysUntil = day === 0 ? 0 : 7 - day;
-  const target = new Date(from);
-  target.setDate(from.getDate() + daysUntil);
-  return {
-    dateStr: target.toISOString().slice(0, 10),
-    daysUntil,
-    isTodaySunday: day === 0,
-  };
+// Keep the original exported names for stored confirmations and older clients.
+export const savingsStart = Date.UTC(2027,0,1)-10800000;
+export function getCurrentWeekWindow(from = new Date()) {
+ const local = new Date(from.getTime()+10800000);
+ const first = Math.max(Date.UTC(2027,0,1),Date.UTC(local.getUTCFullYear(),local.getUTCMonth()-(local.getUTCDate()<=7?1:0),1));
+ const d = new Date(first);
+ const cutoff = Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,8)-10800000;
+ return {startMs:first-10800000,endMs:cutoff-1,weekLabel:d.toISOString().slice(0,7),sundayDateStr:new Date(cutoff).toISOString().slice(0,10)};
 }
-
-export function getCurrentWeekWindow(from = new Date()): {
-  weekLabel: string;
-  startMs: number;
-  endMs: number;
-  sundayDateStr: string;
-} {
-  const eatOffsetMs = 3 * 60 * 60 * 1000;
-  const local = new Date(from.getTime() + eatOffsetMs);
-  const daysSinceMonday = (local.getUTCDay() + 6) % 7;
-  const monday = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() - daysSinceMonday));
-  const sunday = new Date(monday);
-  sunday.setUTCDate(monday.getUTCDate() + 6);
-  const sundayDateStr = sunday.toISOString().slice(0, 10);
-  return {
-    weekLabel: `${monday.toISOString().slice(5, 10)} to ${sundayDateStr.slice(5, 10)}`,
-    startMs: monday.getTime() - eatOffsetMs,
-    endMs: sunday.getTime() + 24 * 60 * 60 * 1000 - eatOffsetMs - 1,
-    sundayDateStr,
-  };
+export function getNextSundayInfo(from=new Date()){
+ const dateStr=getCurrentWeekWindow(from).sundayDateStr;
+ const daysUntil=Math.floor(Date.parse(dateStr)/86400000)-Math.floor((from.getTime()+10800000)/86400000);
+ return {dateStr,daysUntil,isTodaySunday:daysUntil===0};
 }
 
 export function buildWhatsAppUrl(message: string, phone?: string): string {

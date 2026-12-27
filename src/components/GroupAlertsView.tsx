@@ -136,13 +136,13 @@ export default function GroupAlertsView({
                     </div>
                     <div className="text-[11px] text-[#55635A]">
                       {pay.category === 'weekly_contribution'
-                        ? `+${pay.sharesCount} Hisa + Jamii`
+                        ? `Savings / Akiba`
                         : pay.category === 'shares'
                           ? `+${pay.sharesCount} Hisa`
                           : pay.category === 'social_fund'
                             ? 'Jamii'
                             : pay.category === 'fine'
-                              ? t('Sunday Fine', 'Faini ya Jumapili')
+                              ? t('Late fine', 'Faini ya kuchelewa')
                               : t('Loan Repayment', 'Marejesho ya Mkopo')}
                     </div>
                   </div>

@@ -93,7 +93,7 @@ async function ensureInitialGroupSeeded(params: {
   const founder1Name = 'Sarah Kapuya';
 
   batch.set(groupRef, {
-    name: 'Tujenge Hub VICOBA',
+    name: 'Tujenge Hub',
     tagline:
       'Four founding sisters building shared capital, emergency resilience, and fair loans.',
     currency: 'TSH',
@@ -349,7 +349,7 @@ async function ensureSeededResourcesAndMeetings(
         },
         {
           id: 'seed-mtg-q1-2027',
-          title: 'Q1 2027 Quarterly VICOBA General Meeting',
+          title: 'Q1 2027 Quarterly General Meeting',
           quarterLabel: 'Q1 2027',
           meetingDate: '2027-02-28',
           meetingTime: '15:00 EAT',
@@ -523,7 +523,7 @@ async function payWithMobileMoney(params: {
   provider: MobileNetwork;
   phone: string;
   reference: string;
-  weeklySplitMode?: WeeklySplitMode;
+  weeklySplitMode?: WeeklySplitMode; monthlySavings?: boolean;
 }): Promise<{
   reference: string;
   broadcastMessage: string;
@@ -581,7 +581,7 @@ async function payWithMobileMoney(params: {
       let jamiiAddedTsh = 0;
 
       if (params.category === 'weekly_contribution') {
-        if (cleanAmount >= weeklyBundleTsh) {
+        if(params.monthlySavings){ hisaAddedTsh=cleanAmount; } else if (cleanAmount >= weeklyBundleTsh) {
           const splitMode = params.weeklySplitMode || 'extra_to_hisa';
           if (splitMode === 'multi_week') {
             const weeks = Math.max(1, Math.floor(cleanAmount / weeklyBundleTsh));
@@ -1154,8 +1154,9 @@ async function applySundayFineToMember(params: {
       tx.set(notifRef, {
         senderUid: params.adminUid,
         eventType: 'fine_applied',
-        title: 'Sunday Missed Payment Fine',
-        message: `Sunday fine of ${formatTsh(cleanFine)} applied to ${mData.memberNumber} for week ${params.weekLabel}.`,
+title:'Monthly savings fine / Faini ya akiba',
+ message: `TSh 5,000 · ${mData.memberNumber} · ${params.weekLabel}`,
+
         memberNumber: mData.memberNumber,
         amountTsh: cleanFine,
         recipientCount: Math.max(1, params.memberCount),
@@ -1183,8 +1184,9 @@ async function sendSundayRollCallReminder(params: {
     await setDoc(notifRef, {
       senderUid: params.adminUid,
       eventType: 'meeting_reminder',
-      title: 'Sunday Contribution Reminder (12,000 TSH Min)',
-      message: `Weekly share due by Sunday (${params.sundayDateStr}). Min 12,000 TSH (5,000 TSH late fine). ${summaryNumbers}`.slice(
+title:'Monthly savings / Akiba ya mwezi',
+ message: `TSh 30,000 · Due by / Mwisho ${params.sundayDateStr}. Late fine / Faini TSh 5,000. ${summaryNumbers}`.slice(
+
         0,
         320
       ),
@@ -1331,7 +1333,7 @@ async function adjustOrReversePayment(params: {
         }
 
         if (targetAmount > 0) {
-          if (targetAmount >= weeklyBundleTsh) {
+          if((pData as any).monthlySavings){ newHisa=targetAmount;newJamii=0;newShares=0; } else if (targetAmount >= weeklyBundleTsh) {
             const wasMultiWeek =
               (typeof pData.jamiiTsh === 'number' &&
                 pData.jamiiTsh > socialFundUnitTsh) ||

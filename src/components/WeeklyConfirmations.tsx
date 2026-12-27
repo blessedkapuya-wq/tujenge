@@ -34,13 +34,13 @@ export default function WeeklyConfirmations({ canVerify }: { canVerify: boolean 
 
   return (
     <section className="mb-5 rounded-2xl border border-[#E5DEC9] bg-white p-5">
-      <h2 className="font-bold">{t('Weekly payment submissions', 'Michango ya wiki iliyowasilishwa')}</h2>
+      <h2 className="font-bold">{t('Monthly savings submissions', 'Akiba ya mwezi iliyowasilishwa')}</h2>
       {canVerify && <p className="mt-1 text-sm">{t('Match the amount and reference to the group mobile-money statement before verifying.', 'Linganisha kiasi na namba ya muamala na taarifa ya akaunti ya kikundi kabla ya kuthibitisha.')}</p>}
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
       <ul className="mt-2 divide-y divide-[#E5DEC9]">
         {pending.map(([key, payment]) => (
           <li key={key} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
-            <span>{payment.memberName} · {formatTsh(payment.amountTsh)} · {payment.provider} · {payment.reference}</span>
+            <span>{payment.memberName} · {payment.monthlySavings && new Date(payment.contributionWeekStartMs+10800000).toISOString().slice(0,7)} · {formatTsh(payment.amountTsh)} · {payment.provider} · {payment.reference}</span>
             {payment.status === 'returned' ? (
               <p className="w-full text-amber-800">{t('Correction needed', 'Inahitaji marekebisho')} · {payment.reason}</p>
             ) : canVerify && (

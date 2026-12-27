@@ -1,3 +1,4 @@
+import { getCurrentWeekWindow } from '../types/vicoba';
 import { useEffect, useState } from 'react';
 import {
   AlertCircle,
@@ -62,10 +63,7 @@ export default function MobileMoneyPayView({
   onDoneNavigateToPassbook,
 }: MobileMoneyPayViewProps) {
   const { t } = useLang();
-  const sharePrice = group?.sharePriceTsh ?? 10000;
-  const socialFundPrice = group?.socialFundTsh ?? 2000;
-  const sundayFineTsh = group?.sundayFineTsh ?? 5000;
-  const weeklyBundlePrice = sharePrice + socialFundPrice;
+const sharePrice=30000, socialFundPrice=0, sundayFineTsh=5000, weeklyBundlePrice=30000;
 
   const selectableMembers = isAdmin
     ? members
@@ -90,7 +88,12 @@ export default function MobileMoneyPayView({
     currentMember ||
     null;
 
-  const [smsText, setSmsText] = useState('');
+  const period=getCurrentWeekWindow();
+ const nextPeriod=getCurrentWeekWindow(new Date(period.endMs+1));
+ const [selectedMonth,selectMonth]=useState<number|null>(null);
+ const canChoose=Date.now()>=nextPeriod.startMs;
+ const savingsMonth=canChoose && selectedMonth===nextPeriod.startMs?selectedMonth:period.startMs;
+ const [smsText, setSmsText] = useState('');
   const [category, setCategory] = useState<PaymentCategory>(
     preselectedCategory || 'weekly_contribution'
   );
@@ -149,14 +152,8 @@ export default function MobileMoneyPayView({
     const parsed = parseMobileMoneySms(nextText, sharePrice, socialFundPrice);
     if (parsed.amountTsh) {
       setAmountTsh(parsed.amountTsh);
-      if (
-        parsed.amountTsh >= weeklyBundlePrice * 2 &&
-        parsed.amountTsh % weeklyBundlePrice === 0
-      ) {
-        setWeeklySplitMode('multi_week');
-      } else {
-        setWeeklySplitMode('extra_to_hisa');
-      }
+setWeeklySplitMode('extra_to_hisa');
+
     }
     if (parsed.provider) {
       setProvider(parsed.provider);
@@ -169,34 +166,7 @@ export default function MobileMoneyPayView({
   const activeNetworkInfo =
     MOBILE_NETWORKS.find((n) => n.id === provider) || MOBILE_NETWORKS[0];
 
-  const isAboveWeeklyMin =
-    category === 'weekly_contribution' && amountTsh > weeklyBundlePrice;
-
-  const weeklyWeeksToCredit =
-    category === 'weekly_contribution' && weeklyBundlePrice > 0
-      ? weeklySplitMode === 'multi_week'
-        ? Math.max(1, Math.floor(amountTsh / weeklyBundlePrice))
-        : 1
-      : 0;
-  const weeklyJamiiPreviewTsh =
-    category === 'weekly_contribution'
-      ? weeklySplitMode === 'multi_week'
-        ? weeklyWeeksToCredit * socialFundPrice
-        : Math.min(socialFundPrice, amountTsh)
-      : 0;
-  const weeklyHisaPreviewTsh =
-    category === 'weekly_contribution'
-      ? Math.max(0, amountTsh - weeklyJamiiPreviewTsh)
-      : 0;
-
-  const sharesToCredit =
-    category === 'weekly_contribution'
-      ? sharePrice > 0
-        ? Math.floor(weeklyHisaPreviewTsh / sharePrice)
-        : 0
-      : category === 'shares'
-        ? Math.max(1, Math.floor(amountTsh / sharePrice))
-        : 0;
+const sharesToCredit=0;
 
   const handlePaidSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -214,7 +184,7 @@ export default function MobileMoneyPayView({
     }
     if (category === 'weekly_contribution' && amountTsh < weeklyBundlePrice) {
       setError(
-        `Weekly contribution minimum is ${formatTsh(weeklyBundlePrice)} (${formatTsh(sharePrice)} Hisa + ${formatTsh(socialFundPrice)} Jamii).`
+'Please save at least TSh 30,000.'
       );
       return;
     }
@@ -246,7 +216,7 @@ export default function MobileMoneyPayView({
         provider,
         phone: targetMember.maskedPhone,
         reference: finalRef,
-        weeklySplitMode,
+        weeklySplitMode, savingsMonth,
       });
 
       if ('pending' in res) {
@@ -294,8 +264,8 @@ export default function MobileMoneyPayView({
         </h1>
         <p className="mt-1 text-sm text-[#55635A] max-w-2xl">
           {t(
-            'Weekly payment is due every Sunday (minimum 12,000 TSH: 10,000 Hisa + 2,000 Jamii; above 12k boosts your Hisa; missed Sunday fine 5,000 TSH). Your Hisa and Jamii update immediately and every member gets notified.',
-            'Malipo ya wiki hufanyika kila Jumapili (angalau 12,000 TSH: Hisa 10,000 + Jamii 2,000; kiasi zaidi kinaongeza Hisa zako; faini ya kuchelewa 5,000 TSH). Hisa na Jamii zako huongezeka papo hapo na kikundi chote hupata taarifa.'
+'Save at least TSh 30,000 each month starting January 2027. Pay by the 7th of the following month. Late fine: TSh 5,000.','Weka akiba ya TSh 30,000 kila mwezi kuanzia Januari 2027. Lipa ifikapo tarehe 7 ya mwezi unaofuata. Faini ya kuchelewa ni TSh 5,000.'
+
           )}
         </p>
       </div>
@@ -305,41 +275,9 @@ export default function MobileMoneyPayView({
           onSubmit={handlePaidSubmit}
           className="lg:col-span-7 space-y-5"
         >
-          {/* Sample Screen 2 Weekly Share Breakdown Card */}
-          <div className="rounded-2xl border border-[#E5DEC9] bg-white p-5 space-y-3 shadow-xs">
-            <div className="flex items-center justify-between">
-              <div className="font-display text-base font-bold text-[#17231C]">
-                {t('Weekly share', 'Mchango wa wiki')} TSh {weeklyBundlePrice.toLocaleString('en-US')}
-              </div>
-              <span className="text-[11px] font-mono text-[#165432] font-semibold">
-                {t('Minimum', 'Kima cha Chini')}
-              </span>
-            </div>
-            <div className="grid grid-cols-2 divide-x divide-[#EFEAE0] pt-1">
-              <div className="flex items-center gap-3 pr-3">
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F1EB] text-[#165432]">
-                  <Coins className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <div>
-                  <div className="text-[11px] text-[#55635A]">Hisa</div>
-                  <div className="font-mono text-base font-bold tabular-nums text-[#17231C]">
-                    {sharePrice.toLocaleString('en-US')}
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 pl-4">
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F1EB] text-[#165432]">
-                  <Users className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <div>
-                  <div className="text-[11px] text-[#55635A]">Jamii</div>
-                  <div className="font-mono text-base font-bold tabular-nums text-[#17231C]">
-                    {socialFundPrice.toLocaleString('en-US')}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+{category==='weekly_contribution' && <label className="block rounded-xl bg-[#165432] text-white p-4">{t('Savings month','Mwezi wa akiba')}
+<select className="block w-full rounded-lg bg-white text-black p-3 mt-2" value={savingsMonth} onChange={e=>selectMonth(Number(e.target.value))}>
+{(canChoose?[period,nextPeriod]:[period]).map(m=><option key={m.startMs} value={m.startMs}>{m.weekLabel} · {t('Due','Mwisho')} {m.sundayDateStr}</option>)}</select></label>}
 
           <div className="rounded-2xl border border-[#E5DEC9] bg-white p-5 sm:p-6 space-y-5 shadow-xs">
           {isAdmin && selectableMembers.length > 1 && (
@@ -355,7 +293,7 @@ export default function MobileMoneyPayView({
               >
                 {selectableMembers.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.memberNumber} — {m.fullName} ({m.totalShares} shares · {formatTsh(m.totalSavedTsh)})
+{m.memberNumber} — {m.fullName} ({formatTsh(m.totalSavedTsh)})
                   </option>
                 ))}
               </select>
@@ -371,7 +309,7 @@ export default function MobileMoneyPayView({
               <span className="font-mono text-[#55635A]">{activeNetworkInfo.ussd}</span>
             </div>
             <span className="text-[#165432] font-mono font-semibold">
-              {t('Sunday Min', 'Jumapili Min')} = {formatTsh(weeklyBundlePrice)}
+{t("Monthly savings","Akiba ya mwezi")} · TSh 30,000
             </span>
           </div>
 
@@ -401,7 +339,7 @@ export default function MobileMoneyPayView({
               required
               value={smsText}
               onChange={(e) => handleSmsChange(e.target.value)}
-              placeholder="Confirmed. TSh 12,000 sent to Tujenge Hub..."
+              placeholder="Confirmed. TSh 30,000 sent to Tujenge Hub..."
               className="w-full rounded-xl border border-[#DDD4BE] bg-white px-3.5 py-2.5 text-sm text-[#17231C] placeholder:text-[#8A948D] focus:border-[#165432] focus:outline-none focus:ring-2 focus:ring-[#165432]/20"
             />
           </div>
@@ -424,37 +362,10 @@ export default function MobileMoneyPayView({
                     : 'text-[#55635A] hover:text-[#17231C]'
                 }`}
               >
-                {t('Weekly (12k+)', 'Wiki (12k+)')}
+{t("Savings","Akiba")}
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setCategory('shares');
-                  if (!smsText) setAmountTsh(sharePrice);
-                }}
-                className={`min-h-[40px] rounded-lg px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                  category === 'shares'
-                    ? 'bg-white text-[#17231C] shadow-xs'
-                    : 'text-[#55635A] hover:text-[#17231C]'
-                }`}
-              >
-                Hisa (10k)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setCategory('social_fund');
-                  if (!smsText) setAmountTsh(socialFundPrice);
-                }}
-                className={`min-h-[40px] rounded-lg px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                  category === 'social_fund'
-                    ? 'bg-white text-[#17231C] shadow-xs'
-                    : 'text-[#55635A] hover:text-[#17231C]'
-                }`}
-              >
-                Jamii (2k)
-              </button>
-              <button
+
+{targetMember.activeLoanBalanceTsh>0 && <button
                 type="button"
                 onClick={() => setCategory('loan_repayment')}
                 className={`min-h-[40px] rounded-lg px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
@@ -464,7 +375,7 @@ export default function MobileMoneyPayView({
                 }`}
               >
                 {t('Loan Repay', 'Mkopo')}
-              </button>
+</button>}
               <button
                 type="button"
                 onClick={() => {
@@ -533,68 +444,7 @@ export default function MobileMoneyPayView({
             </div>
           </div>
 
-          {category === 'weekly_contribution' && (
-            <div className="rounded-xl bg-[#E8F1EB] border border-[#C6DFCF] px-4 py-3 space-y-2 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[#114226] font-medium">
-                  {t('Weekly Split for', 'Mgawanyo wa')} {targetMember.memberNumber} (
-                  {weeklySplitMode === 'multi_week'
-                    ? `${weeklyWeeksToCredit} ${weeklyWeeksToCredit === 1 ? 'week' : 'weeks'}`
-                    : t('This week + extra Hisa', 'Wiki hii + ziada Hisa')}
-                  )
-                </span>
-                <span className="font-mono font-bold tabular-nums text-[#165432]">
-                  +{sharesToCredit} {sharesToCredit === 1 ? 'Share' : 'Shares'} ({targetMember.totalShares} → {targetMember.totalShares + sharesToCredit})
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-[#114226]">
-                <span>Hisa: +{formatTsh(weeklyHisaPreviewTsh)}</span>
-                <span>Jamii: +{formatTsh(weeklyJamiiPreviewTsh)}</span>
-              </div>
-              {isAboveWeeklyMin && (
-                <div className="pt-2 border-t border-[#C6DFCF] flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] text-[#114226]">
-                    {t('Above minimum:', 'Ziada ya kiwango cha chini:')}
-                  </span>
-                  <div className="inline-flex rounded-lg bg-white p-0.5 border border-[#C6DFCF]">
-                    <button
-                      type="button"
-                      onClick={() => setWeeklySplitMode('extra_to_hisa')}
-                      className={`min-h-[30px] rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                        weeklySplitMode === 'extra_to_hisa'
-                          ? 'bg-[#165432] text-white'
-                          : 'text-[#114226] hover:bg-[#E8F1EB]'
-                      }`}
-                    >
-                      {t('Extra to Hisa', 'Ziada kwa Hisa')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setWeeklySplitMode('multi_week')}
-                      className={`min-h-[30px] rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                        weeklySplitMode === 'multi_week'
-                          ? 'bg-[#165432] text-white'
-                          : 'text-[#114226] hover:bg-[#E8F1EB]'
-                      }`}
-                    >
-                      {t('Multi-Week (12k × N)', 'Wiki Nyingi (12k × N)')}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {category === 'shares' && (
-            <div className="rounded-xl bg-[#E8F1EB] border border-[#C6DFCF] px-4 py-3 flex items-center justify-between text-xs">
-              <span className="text-[#114226] font-medium">
-                {t('Immediate Hisa share increase for', 'Ongezeko la Hisa kwa')} {targetMember.memberNumber}
-              </span>
-              <span className="font-mono font-bold tabular-nums text-[#165432]">
-                +{sharesToCredit} {sharesToCredit === 1 ? 'Share' : 'Shares'} ({targetMember.totalShares} → {targetMember.totalShares + sharesToCredit})
-              </span>
-            </div>
-          )}
+{category==='weekly_contribution' && <p>{t("Added to savings after verification","Itaongezwa kwenye akiba baada ya uthibitisho")} · {formatTsh(amountTsh)}</p>}
 
           {error && (
             <div
@@ -639,34 +489,7 @@ export default function MobileMoneyPayView({
                 </span>
               </div>
 
-              {(receipt.category === 'weekly_contribution' || receipt.category === 'shares') && (
-                <div className="rounded-xl border border-[#E5DEC9] bg-[#FAF7F0] p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="text-xs text-[#55635A]">{t('Updated Hisa Shares', 'Hisa Zilizosasishwa')}</div>
-                      <div className="mt-0.5 font-mono text-xl font-bold tabular-nums text-[#17231C]">
-                        {receipt.previousShares} → {receipt.newShares} {t('Shares', 'Hisa')}
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-xs text-[#55635A]">{t('Total Hisa Saved', 'Jumla ya Hisa')}</div>
-                      <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[#165432]">
-                        {formatTsh(receipt.newSavedTsh)}
-                      </div>
-                    </div>
-                  </div>
-                  {receipt.category === 'weekly_contribution' && (
-                    <div className="pt-2.5 border-t border-[#E5DEC9] flex items-center justify-between text-xs">
-                      <span className="text-[#4B5850]">
-                        {t('Jamii Added', 'Jamii Iliyoongezwa')} (+{formatTsh(receipt.jamiiAddedTsh)})
-                      </span>
-                      <span className="font-mono font-semibold tabular-nums text-[#17231C]">
-                        {formatTsh(receipt.previousSocialFundTsh)} → {formatTsh(receipt.newSocialFundTsh)}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
+<p>{t("Savings","Akiba")} · {formatTsh(receipt.newSavedTsh)}</p>
 
               <div className="rounded-xl bg-[#FAF7F0] p-4 space-y-1.5">
                 <div className="text-xs font-semibold text-[#17231C]">
@@ -697,7 +520,7 @@ export default function MobileMoneyPayView({
                 </button>
                 <a
                   href={buildWhatsAppUrl(
-                    `${receipt.broadcastMessage} (Ref: ${receipt.reference} · ${receipt.provider} · Total Hisa: ${receipt.newShares} shares / ${formatTsh(receipt.newSavedTsh)})`
+receipt.broadcastMessage
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -716,8 +539,8 @@ export default function MobileMoneyPayView({
               </div>
               <p className="text-xs text-[#55635A]">
                 {t(
-                  'When you tap “I have paid”, your Hisa and Jamii jump right away, and other members only see your member number and amount paid:',
-                  'Ukibonyeza “Nimekwisha Lipa”, Hisa na Jamii zako huongezeka papo hapo, na wengine huona namba yako na kiasi pekee:'
+'Your savings update after verification.', 'Akiba yako itaonekana baada ya uthibitisho.'
+
                 )}
               </p>
               <div className="rounded-xl bg-[#FAF7F0] p-4 text-sm font-medium text-[#17231C]">

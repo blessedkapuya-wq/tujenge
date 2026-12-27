@@ -40,8 +40,35 @@ function string(value:any,max=4000){requireValue(typeof value==='string'&&value.
 function amount(value:any,min=1,max=100000000){requireValue(typeof value==='number'&&Number.isSafeInteger(value)&&value>=min&&value<=max,'Enter a valid amount.');return value;}
 const memberActions=new Set(['joinVicobaGroup','fetchMemberPrivatePii','payWithMobileMoney','requestMemberLoan','ensureInitialGroupSeeded','sendMeetingReminderBroadcast']);
 const adminActions=new Set(['verifyWeeklyContribution','returnWeeklyContribution','approvePendingLoan','declinePendingLoan','issueMemberLoan','addGroupDocument','deleteGroupDocument','addGroupMeeting','toggleMeetingStatus','applySundayFineToMember','sendSundayRollCallReminder','recordJamiiPayout','adjustOrReversePayment','relinkMemberPhoneAndUid']);
+function overdue(records:any,now=Date.now()){
+ const due:{member:any,key:string,label:string}[]=[];
+ const payments=rows(records,'payments'),pending=rows(records,'weekly_confirmations');
+ for(const member of rows(records,'members')){
+  if(member.status!=='active')continue;
+  for(let month=0;;month++){
+   const start=Date.UTC(2027,month,1)-10800000, next=Date.UTC(2027,month+1,1)-10800000;
+   if(Date.UTC(2027,month+1,8)-10800000>now)break;
+   const label=new Date(start+10800000).toISOString().slice(0,7),key='_monthly/'+member.id+'-'+label;
+   if(records[key]||Number(member.joinedAt?.__timestamp||0)>=next)continue;
+   const matches=(p:any)=>p.memberId===member.id&&p.contributionWeekStartMs===start;
+   if(pending.some(p=>matches(p)&&p.status==='pending'))continue;
+   const paid=payments.filter(p=>matches(p)&&p.monthlySavings&&p.status!=='reversed').reduce((s,p)=>s+p.amountTsh,0);
+   if(paid<30000)due.push({member,key,label});
+  }
+ }
+ return due;
+}
+async function settle(env:Env){
+ await mutate(env,async store=>{
+  for(const {member,key,label} of overdue(store.records)){
+   await createOperations(store).applySundayFineToMember({adminUid:'system',member,fineTsh:5000,weekLabel:label,memberCount:rows(store.records,'members').length});
+   store.records[key]={fine:5000};
+  }
+ });
+}
 async function action(env:Env,user:any,body:any){
  const name=body.action;requireValue(memberActions.has(name)||adminActions.has(name),'Unknown operation.',404);requireValue(user,'Please sign in first.',401);
+ requireValue(!['applySundayFineToMember','requestMemberLoan','issueMemberLoan','approvePendingLoan','recordJamiiPayout'].includes(name),'This operation is closed for the savings group.',403);
  requireValue(!adminActions.has(name)||user.role==='admin','Admin permission required.',403);
  requireValue(Array.isArray(body.args)&&body.args.length<=2,'Invalid operation.');
  if(name==='ensureInitialGroupSeeded')return;
@@ -65,7 +92,7 @@ async function action(env:Env,user:any,body:any){
   }
   if(['payWithMobileMoney','recordJamiiPayout'].includes(name))amount(p.amountTsh,1000);
   if(name==='payWithMobileMoney'){
-   requireValue(['weekly_contribution','shares','social_fund','loan_repayment','fine'].includes(p.category),'Invalid payment category.');
+requireValue(['weekly_contribution','loan_repayment','fine'].includes(p.category),'Invalid payment category.');
    requireValue(MOBILE_NETWORKS.some(n=>n.id===p.provider),'Choose a supported mobile network.');
    requireValue(/^[a-zA-Z0-9_-]{5,40}$/.test(p.reference),'Enter a valid transaction reference.');
    string(p.phone,24);amount(p.sharesCount,0,10000);
@@ -74,13 +101,18 @@ async function action(env:Env,user:any,body:any){
    const existing=store.records[pendingPath];
    requireValue(!existing||(p.category==='weekly_contribution'&&existing.status==='returned'&&existing.memberId===p.member?.id),'This transaction reference is already awaiting review.');
    if(p.category==='weekly_contribution'){
-    requireValue(p.member?.status==='active','An active membership is required.');
+requireValue(p.member?.status==='active','An active membership is required.');
+ requireValue(Date.now()>=Date.UTC(2027,0,1)-10800000,'Monthly savings open on 1 January 2027.');
+ const period=getCurrentWeekWindow(), next=getCurrentWeekWindow(new Date(period.endMs+1));
+ const month=p.savingsMonth??period.startMs;
+ requireValue(month===period.startMs||(month===next.startMs&&Date.now()>=next.startMs),'Refresh and choose an open savings month.');
+ requireValue(p.amountTsh>=30000,'Minimum monthly savings: TSh 30,000.');
     requireValue(p.weeklySplitMode===undefined||['extra_to_hisa','multi_week'].includes(p.weeklySplitMode),'Invalid contribution split.');
     requireValue(!store.records['payments/ref-'+reference],'This transaction reference was already recorded.');
     store.records[pendingPath]={
      memberId:p.member.id, memberNumber:p.member.memberNumber, memberName:p.member.fullName,
      amountTsh:p.amountTsh, provider:p.provider, reference, weeklySplitMode:p.weeklySplitMode||'extra_to_hisa',
-     status:'pending', contributionWeekStartMs:existing?.contributionWeekStartMs??getCurrentWeekWindow().startMs
+status:'pending', monthlySavings:existing?!!existing.monthlySavings:true, contributionWeekStartMs:existing?.contributionWeekStartMs??month
     };
     return {pending:true,reference};
    }
@@ -100,10 +132,10 @@ async function action(env:Env,user:any,body:any){
    const result=await operations.payWithMobileMoney({
     actorUid:member.uid, member, category:'weekly_contribution', sharesCount:0,
     amountTsh:pending.amountTsh, provider:pending.provider, phone:'',
-    reference:pending.reference, weeklySplitMode:pending.weeklySplitMode
+reference:pending.reference, weeklySplitMode:pending.weeklySplitMode,monthlySavings:!!pending.monthlySavings
    });
    const payment=store.records['payments/ref-'+pending.reference];
-   payment.verifiedBy=user.id;
+payment.verifiedBy=user.id;payment.monthlySavings=!!pending.monthlySavings;
    payment.contributionWeekStartMs=pending.contributionWeekStartMs??getCurrentWeekWindow().startMs;
    delete store.records['weekly_confirmations/'+pending.id];
    return result;
@@ -129,11 +161,11 @@ async function action(env:Env,user:any,body:any){
 async function scheduler(env:Env,user:any,pathname:string,body:any){
  requireValue(user?.role==='admin','Admin permission required.',403);
  return mutate(env,async store=>{
-  const config=store.records['_system/scheduler']||{enabled:true,sundayHourEat:8,sundayMinuteEat:0,eveningRollCallHourEat:19,nextMeetingTitle:'Quarterly VICOBA Meeting',nextMeetingDate:'2026-11-29',pendingMemberNumbers:[],pendingCount:0};
+  const config=store.records['_system/scheduler']||{enabled:true,sundayHourEat:8,sundayMinuteEat:0,eveningRollCallHourEat:19,nextMeetingTitle:'Quarterly Meeting',nextMeetingDate:'2026-11-29',pendingMemberNumbers:[],pendingCount:0};
   const history=store.records['_system/history']||[];
   if(pathname.endsWith('/config')){for(const key of ['enabled','sundayHourEat','sundayMinuteEat','eveningRollCallHourEat','nextMeetingTitle','nextMeetingDate','pendingMemberNumbers'])if(body[key]!==undefined)config[key]=body[key];requireValue(typeof config.enabled==='boolean'&&Number.isInteger(config.sundayHourEat)&&config.sundayHourEat>=0&&config.sundayHourEat<24,'Invalid reminder schedule.');config.pendingCount=config.pendingMemberNumbers.length;store.records['_system/scheduler']=config;}
   const now=new Date();const eat=new Date(now.getTime()+10800000);const label=eat.toISOString().slice(0,16).replace('T',' ')+' EAT';
-  const messages={en:'Tujenge Hub: Sunday contribution reminder. Minimum 12,000 TSH (10,000 Hisa + 2,000 Jamii).',sw:'Tujenge Hub: Ukumbusho wa mchango wa Jumapili. Angalau 12,000 TSH (10,000 Hisa + 2,000 Jamii).'};
+const messages={en:'Save TSh 30,000 by the 7th of the following month. Late fine TSh 5,000.',sw:'Weka akiba ya TSh 30,000 ifikapo tarehe 7 ya mwezi unaofuata. Faini TSh 5,000.'};
   let entry:any=null;
   if(pathname.endsWith('/run-now')){
    requireValue(['sunday_morning','sunday_rollcall','quarterly_meeting'].includes(body.type),'Invalid reminder type.');
@@ -155,7 +187,7 @@ const application = {
    const user=await actor(request,env);
    if(url.pathname==='/api/health')return json({ok:true,auth:'cloudflare-session',database:'sqlite'});
    if(url.pathname==='/api/workspace'&&!write){
-    const store=await state(env);
+let store=await state(env);if(user&&overdue(store.records).length){await settle(env);store=await state(env);}
     const members=rows(store.records,'members');
     const canViewLedger=Boolean(user&&(user.role==='admin'||members.some((m:any)=>m.uid===user.id)));
     const memberCount=members.filter((m:any)=>m.status==='active').length;
@@ -165,9 +197,10 @@ const application = {
      const parts=path.split('/');
      if(parts.length!==2)continue;
      const [collection]=parts;
+ if(collection==='documents'&&data.category==='Policy'&&/loan|mkopo|mikopo|weekly|wiki|sunday|jumapili|hisa|jamii/i.test(data.title))continue;
      if(collection==='groups'){
       const group=canViewLedger?data:Object.fromEntries(publicGroupFields.map(field=>[field,data[field]]));
-      visible[path]={...group,memberCount};
+visible[path]={...group,memberCount,name:'Tujenge Hub',sharePriceTsh:30000,socialFundTsh:0,sundayFineTsh:5000};
      }else if(collection==='weekly_confirmations'){
       if(user&&(user.role==='admin'||store.records['members/'+data.memberId]?.uid===user.id))visible[path]=data;
      }else if(collection==='documents'&&data.visibility==='public'||canViewLedger&&['documents','members','payments','loans','notifications','meetings','jamii_payouts'].includes(collection)||user?.role==='admin'&&collection==='payment_adjustments'){

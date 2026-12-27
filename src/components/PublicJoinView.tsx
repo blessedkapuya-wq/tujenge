@@ -129,7 +129,7 @@ export default function PublicJoinView({
         nextOfKinPhone: nextOfKinPhone.trim(),
         mtaaHouseNumber: mtaaHouseNumber.trim(),
         nationalId: nationalId.trim(),
-        startingCommitmentShares: startingShares,
+startingCommitmentShares: 0,
       });
 
       setAssignedNumber(result.memberNumber);
@@ -150,21 +150,21 @@ export default function PublicJoinView({
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
         <div className="lg:col-span-6 flex flex-col justify-center space-y-5">
           <div className="text-xs font-semibold text-[#165432]">
-            {t('Founded by women who had visions', 'Ilianzishwa na wanawake waliokuwa na maono')}
+{t("Founded by Kapuya\u2019s","Ilianzishwa na familia ya Kapuya")}
           </div>
           <h1
             className="font-display font-bold tracking-tight text-[#17231C] leading-[1.12]"
             style={{ fontSize: 'clamp(1.85rem, 3.6vw, 3rem)', textWrap: 'balance' }}
           >
             {t(
-              'Save together, borrow fairly, and track every shilling digitally.',
-              'Weka hisa pamoja, kopa kwa haki, na fuatilia kila shilingi kidijitali.'
+'Save together and track every shilling digitally', 'Weka akiba pamoja na ufuatilie kila shilingi kidijitali'
+
             )}
           </h1>
           <p className="text-sm sm:text-base leading-relaxed text-[#55635A] max-w-xl">
             {t(
-              'Share this page link with interested women. New members apply inside, receive an automatic Member Number immediately, pay weekly every Sunday via Mobile Money, and trigger instant group notifications.',
-              'Shiriki kiungo hiki kwa wanawake wanaotaka kujiunga. Wanachama wapya hujaza fomu, kupata Namba ya Mwanachama papo hapo, kulipa kila Jumapili kwa simu, na kutuma taarifa kwa kikundi kizima.'
+'Save at least TSh 30,000 each month starting January 2027. Pay by the 7th of the following month. Late fine: TSh 5,000.','Weka akiba ya angalau TSh 30,000 kila mwezi kuanzia Januari 2027. Lipa ifikapo tarehe 7 ya mwezi unaofuata. Faini ya kuchelewa ni TSh 5,000.'
+
             )}
           </p>
 
@@ -173,7 +173,7 @@ export default function PublicJoinView({
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-semibold text-[#17231C] inline-flex items-center gap-1.5">
                 <Share2 className="h-3.5 w-3.5 text-[#165432]" aria-hidden="true" />
-                {t('Shareable Invite Link for Interested Women', 'Kiungo cha Mwaliko kwa Wanachama Wapya')}
+                {t('Member invitation link', 'Kiungo cha Mwaliko kwa Wanachama Wapya')}
               </span>
               <span className="text-[#8A948D]">{t('Open to new members', 'Wazi kwa wanachama wapya')}</span>
             </div>
@@ -181,7 +181,7 @@ export default function PublicJoinView({
               <input
                 type="text"
                 readOnly
-                aria-label="Shareable VICOBA join link"
+                aria-label="Shareable join link"
                 value={shareUrl}
                 className="flex-1 min-w-0 min-h-[44px] rounded-xl border border-[#DDD4BE] bg-[#FAF7F0] px-3 py-2 font-mono text-xs text-[#37463D] focus:outline-none"
               />
@@ -206,8 +206,8 @@ export default function PublicJoinView({
                 <a
                   href={buildWhatsAppUrl(
                     t(
-                      `Karibu Tujenge Hub VICOBA! Jiunge na kikundi chetu hapa upate Namba yako ya Mwanachama moja kwa moja: ${shareUrl}`,
-                      `Karibu Tujenge Hub VICOBA! Jiunge na kikundi chetu hapa upate Namba yako ya Mwanachama moja kwa moja: ${shareUrl}`
+                      `Karibu Tujenge Hub! Jiunge na kikundi chetu hapa upate Namba yako ya Mwanachama moja kwa moja: ${shareUrl}`,
+                      `Karibu Tujenge Hub! Jiunge na kikundi chetu hapa upate Namba yako ya Mwanachama moja kwa moja: ${shareUrl}`
                     )
                   )}
                   target="_blank"
@@ -227,7 +227,7 @@ export default function PublicJoinView({
             {!heroFailed ? (
               <img
                 src={FOUNDERS_HERO_IMG}
-                alt="Four women VICOBA founders reviewing their savings ledger and mobile phone together"
+                alt="Four women founders reviewing their savings ledger and mobile phone together"
                 referrerPolicy="no-referrer"
                 onError={() => setHeroFailed(true)}
                 className="h-full w-full object-cover aspect-video lg:aspect-auto"
@@ -235,10 +235,10 @@ export default function PublicJoinView({
             ) : (
               <div className="h-full min-h-[220px] flex flex-col items-center justify-center bg-[#FAF7F0] p-8 text-center">
                 <div className="font-display text-base font-semibold text-[#17231C]">
-                  Tujenge Hub VICOBA
+                  Tujenge Hub
                 </div>
                 <p className="mt-1 text-xs text-[#55635A]">
-                  Women-led digital community savings &amp; loans in TSH.
+Tujenge Hub · Tanzania
                 </p>
               </div>
             )}
@@ -249,27 +249,27 @@ export default function PublicJoinView({
       {/* Group Rules Strip */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 rounded-2xl border border-[#E5DEC9] bg-white p-5 shadow-xs">
         <div>
-          <div className="text-xs text-[#55635A]">{t('Weekly Minimum (Sunday)', 'Kiwango cha Chini (Jumapili)')}</div>
+{t("Monthly savings","Akiba ya mwezi")}
           <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#165432]">
-            {formatTsh(weeklyTotal)}
+TSh 30,000
           </div>
           <div className="mt-0.5 font-mono text-[11px] tabular-nums text-[#55635A]">
-            {formatTsh(sharePrice)} Hisa + {formatTsh(socialFund)} Jamii
+{t("100% to savings","Asilimia 100 kwa akiba")}
           </div>
         </div>
         <div>
-          <div className="text-xs text-[#55635A]">{t('Sunday Deadline & Fine', 'Muda wa Jumapili & Faini')}</div>
+{t("Late payment","Malipo yaliyochelewa")}
           <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#C86D14]">
             {formatTsh(sundayFine)} {t('Fine', 'Faini')}
           </div>
           <div className="mt-0.5 text-[11px] text-[#55635A]">
-            {t('If weekly payment is missed', 'Kama malipo yakikosekana')}
+{t("Once per missed month","Mara moja kwa mwezi uliokosa")}
           </div>
         </div>
         <div>
-          <div className="text-xs text-[#55635A]">{t('Loans & Meetings', 'Mikopo & Mikutano')}</div>
+{t("Deadline","Mwisho wa malipo")}
           <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#17231C]">
-            {loanMultiplier}x {t('Shares', 'Hisa')} · {interestRate}%
+{t("7th of next month","Tarehe 7 mwezi unaofuata")}
           </div>
           <div className="mt-0.5 text-[11px] text-[#55635A]">
             {t(`Meetings every ${group?.meetingIntervalMonths ?? 3} months`, `Mikutano kila miezi ${group?.meetingIntervalMonths ?? 3}`)}
@@ -314,20 +314,20 @@ export default function PublicJoinView({
 
           <div className="rounded-2xl border border-[#E5DEC9] bg-white p-5 space-y-3 shadow-xs">
             <div className="text-xs font-semibold text-[#17231C]">
-              {t('Official Sunday Rules Summary', 'Muhtasari wa Kanuni za Jumapili')}
+{t("Savings rules","Kanuni za akiba")}
             </div>
             <ul className="space-y-2 text-xs text-[#4B5850]">
               <li className="flex items-start gap-2">
                 <Check className="h-3.5 w-3.5 text-[#165432] shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{t('Minimum weekly contribution is 12,000 TSH (10,000 Hisa + 2,000 Jamii).', 'Kiwango cha chini cha wiki ni 12,000 TSH (10,000 Hisa + 2,000 Jamii).')}</span>
+<span>{t("Save TSh 30,000 monthly from January 2027.","Weka akiba ya angalau TSh 30,000 kila mwezi kuanzia Januari 2027.")}</span>
               </li>
               <li className="flex items-start gap-2">
                 <Check className="h-3.5 w-3.5 text-[#165432] shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{t('Weekly payments must be made every Sunday; no payment results in a 5,000 TSH fine.', 'Malipo ya wiki lazima yafanyike kila Jumapili; kutolipa kunaleta faini ya 5,000 TSH.')}</span>
+<span>{t("January savings are due by 7 February 2027.","Mwisho wa kuweka akiba ya Januari ni tarehe 7 Februari 2027.")}</span>
               </li>
               <li className="flex items-start gap-2">
                 <Check className="h-3.5 w-3.5 text-[#165432] shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{t('Sign in using your mobile phone number to pay shares, request loans, and view quarterly reports.', 'Ingia kwa namba yako ya simu kulipa hisa, kuomba mkopo, na kuona ripoti.')}</span>
+<span>{t("A missed deadline adds a TSh 5,000 fine.","Ukichelewa utatozwa faini ya TSh 5,000.")}</span>
               </li>
             </ul>
           </div>
@@ -358,9 +358,9 @@ export default function PublicJoinView({
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="text-xs text-[#55635A]">{t('Weekly Share Plan', 'Mpango wa Wiki')}</div>
+{t("Monthly savings","Akiba ya mwezi")}
                   <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[#17231C]">
-                    {startingShares} {startingShares === 1 ? 'wk' : 'wks'} ({formatTsh(startingShares * weeklyTotal)})
+TSh 30,000
                   </div>
                 </div>
               </div>
@@ -371,7 +371,7 @@ export default function PublicJoinView({
                   onClick={onGoToPay}
                   className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[#165432] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#114226] transition-colors"
                 >
-                  {t('Pay First Weekly Share (12,000 TSH)', 'Lipa Mchango wa Kwanza (12,000 TSH)')}
+{t("Save TSh 30,000","Weka akiba ya TSh 30,000")}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <button
@@ -397,8 +397,8 @@ export default function PublicJoinView({
               </div>
               <p className="text-sm text-[#55635A]">
                 {t(
-                  'Your member account is active. You can pay your weekly 12,000 TSH contribution via mobile money, submit a loan application, or share the invite link above so another woman receives',
-                  'Akaunti yako iko hai. Unaweza kulipa mchango wako wa 12,000 TSH, kuomba mkopo, au kushiriki kiungo ili mwanachama mwingine apate'
+'Save at least TSh 30,000 each month starting January 2027. Pay by the 7th of the following month. Late fine: TSh 5,000.','Weka akiba ya angalau TSh 30,000 kila mwezi kuanzia Januari 2027. Lipa ifikapo tarehe 7 ya mwezi unaofuata. Faini ya kuchelewa ni TSh 5,000.'
+
                 )}{' '}
                 <span className="font-mono font-semibold text-[#17231C]">{previewNextCode}</span>.
               </p>
@@ -549,25 +549,7 @@ export default function PublicJoinView({
                 </div>
               </div>
 
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                  <label htmlFor="join-shares" className="text-xs font-medium text-[#37463D]">
-                    {t('Weekly Contribution Plan (12,000 Min = 10,000 Hisa + 2,000 Jamii)', 'Mpango wa Wiki (12,000 Min = 10,000 Hisa + 2,000 Jamii)')}
-                  </label>
-                  <span className="font-mono text-xs font-semibold tabular-nums text-[#165432]">
-                    {startingShares} {startingShares === 1 ? 'week' : 'weeks'} = {formatTsh(startingShares * weeklyTotal)}
-                  </span>
-                </div>
-                <input
-                  id="join-shares"
-                  type="range"
-                  min={1}
-                  max={12}
-                  value={startingShares}
-                  onChange={(e) => setStartingShares(Number(e.target.value))}
-                  className="w-full accent-[#165432]"
-                />
-              </div>
+<div className="rounded-2xl bg-[#165432] text-white p-5 leading-relaxed">{t("Save at least TSh 30,000 each month starting January 2027. Pay by the 7th of the following month. Late fine: TSh 5,000.","Weka akiba ya angalau TSh 30,000 kila mwezi kuanzia Januari 2027. Lipa ifikapo tarehe 7 ya mwezi unaofuata. Faini ya kuchelewa ni TSh 5,000.")}</div>
 
               {error && (
                 <div

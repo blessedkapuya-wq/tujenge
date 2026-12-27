@@ -47,7 +47,7 @@ export async function payWithMobileMoney(params: {
   provider: MobileNetwork;
   phone: string;
   reference: string;
-  weeklySplitMode?: WeeklySplitMode;
+  weeklySplitMode?: WeeklySplitMode; savingsMonth?: number;
 }): Promise<{
   reference: string;
   broadcastMessage: string;

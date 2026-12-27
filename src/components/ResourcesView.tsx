@@ -183,51 +183,28 @@ export default function ResourcesView({
   };
 
   const bilingualRegulations = [
-    {
-      num: '01',
-      enTitle: 'Sunday Weekly Contribution Rule',
-      swTitle: 'Kanuni ya Mchango wa Kila Jumapili',
-      enBody:
-        'Payment of the week must be made every Sunday. After sending via Mobile Money (M-Pesa, Mixx by Yas, Airtel Money, or Halopesa), paste the confirmation SMS message and tap “I Have Paid” immediately.',
-      swBody:
-        'Malipo ya wiki lazima yafanyike kila Jumapili. Baada ya kutuma kwa simu (M-Pesa, Mixx by Yas, Airtel Money, au Halopesa), bandika ujumbe wa malipo kisha bonyeza “Nimekwisha Lipa” papo hapo.',
-    },
-    {
-      num: '02',
-      enTitle: `Minimum ${formatTsh(weeklyMin)} Weekly Share (Above Allowed)`,
-      swTitle: `Kiwango cha Chini ${formatTsh(weeklyMin)} kwa Wiki (Ziada Inakubalika)`,
-      enBody: `12,000 TSH is the minimal weekly contribution (10,000 TSH Hisa + 2,000 TSH Jamii). Any member may pay above 12,000 TSH to build their Hisa shares faster or prepay upcoming weeks.`,
-      swBody: `12,000 TSH ni kiwango cha chini kwa wiki (10,000 TSH Hisa + 2,000 TSH Jamii). Mwanachama anaweza kutoa zaidi ya 12,000 TSH kuongeza Hisa zake haraka au kulipia wiki zijazo.`,
-    },
-    {
-      num: '03',
-      enTitle: `Late Payment Fine (${formatTsh(sundayFine)})`,
-      swTitle: `Faini ya Kuchelewa Malipo (${formatTsh(sundayFine)})`,
-      enBody: `No payment on Sunday results in a 5,000 TSH fine recorded on the member’s accountability ledger. All collected fines enter the group profit pool shared as dividends.`,
-      swBody: `Kutolipa malipo ya wiki kila Jumapili kunaleta faini ya 5,000 TSH katika leja ya mwanachama. Faini zote zinazokusanywa huingia kwenye faida ya gawio la kikundi.`,
-    },
-    {
-      num: '04',
-      enTitle: `Loan Policy (${loanMultiplier}x Hisa · ${interestRate}% Interest)`,
-      swTitle: `Kanuni za Mikopo (${loanMultiplier}x Hisa · Riba ${interestRate}%)`,
-      enBody: `Active members may request a loan up to ${loanMultiplier}x their total saved Hisa at ${interestRate}% interest over 1–6 months, approved by the Chairperson and Treasurer.`,
-      swBody: `Mwanachama hai anaweza kuomba mkopo hadi mara ${loanMultiplier} (3x) ya akiba yake ya Hisa kwa riba ya ${interestRate}% kwa muda wa miezi 1–6 baada ya kuidhinishwa na viongozi.`,
-    },
-    {
-      num: '05',
-      enTitle: 'Jamii Emergency Fund Solidarity',
-      swTitle: 'Mfuko wa Dharura wa Jamii',
-      enBody: `The TSh 2,000 weekly Jamii contribution supports members during illness, bereavement, maternity, or family emergencies. All payouts are recorded. In addition to the weekly contribution, every member must contribute TSh 5,000 when a VICOBA member loses a family member, falls ill, or has a celebration directly involving her.`,
-      swBody: `Mchango wa Jamii wa TSh 2,000 kwa wiki husaidia wanachama wakati wa ugonjwa, msiba, uzazi, au dharura za kifamilia. Malipo yote yanarekodiwa. Mbali na mchango wa kila wiki, kila mwanachama anatakiwa kuchangia TSh 5,000 pale mwanachama wa VICOBA anapofiwa na mwanafamilia, anapougua, au anapokuwa na sherehe inayomhusu moja kwa moja.`,
-    },
-    {
-      num: '06',
-      enTitle: `Quarterly Meetings & Share Reports (Every ${meetingMonths} Months)`,
-      swTitle: `Mikutano ya Robo Mwaka na Ripoti za Hisa (Kila Miezi ${meetingMonths})`,
-      enBody: `Group meetings are held every 3 months with automated reminders to review every member’s Hisa shares, total group collections, Jamii balance, and end-of-cycle dividends.`,
-      swBody: `Mikutano ya kikundi hufanyika kila baada ya miezi 3 ikiwa na vikumbusho otomatiki kupitia ripoti za Hisa za kila mwanachama, makusanyo yote, salio la Jamii, na makadirio ya gawio.`,
-    },
-  ];
+  {
+    "num": "01",
+    "enTitle": "Monthly savings",
+    "swTitle": "Akiba ya mwezi",
+    "enBody": "From January 2027, each member saves at least TSh 30,000 per month. The full deposit is credited to personal savings after verification.",
+    "swBody": "Kuanzia Januari 2027, kila mwanachama ataweka akiba ya angalau TSh 30,000 kwa mwezi. Kiasi chote kitaingia kwenye akiba yake baada ya uthibitisho."
+  },
+  {
+    "num": "02",
+    "enTitle": "Deadline and late fine",
+    "swTitle": "Muda wa malipo na faini",
+    "enBody": "Pay by the end of the 7th of the following month, Tanzania time. A single TSh 5,000 fine applies for each missed month. January savings are due by 7 February 2027.",
+    "swBody": "Lipa kabla ya mwisho wa tarehe 7 ya mwezi unaofuata kwa saa za Tanzania. Faini ya TSh 5,000 itatozwa mara moja kwa kila mwezi uliokosa. Mwisho wa malipo ya Januari ni tarehe 7 Februari 2027."
+  },
+  {
+    "num": "03",
+    "enTitle": "Quarterly meetings and savings reports",
+    "swTitle": "Mikutano ya robo mwaka na ripoti za akiba",
+    "enBody": "The group meets every three months to review member savings, total deposits, missed contributions and fines. Meeting dates and reminders appear in the group calendar.",
+    "swBody": "Kikundi hukutana kila baada ya miezi mitatu kupitia akiba ya kila mwanachama, jumla ya michango, michango iliyokosekana na faini. Tarehe na vikumbusho vya mikutano vinapatikana kwenye kalenda ya kikundi."
+  }
+];
 
   const showEn = policyLangMode === 'both' || policyLangMode === 'en';
   const showSw = policyLangMode === 'both' || policyLangMode === 'sw';
@@ -320,79 +297,8 @@ export default function ResourcesView({
           </div>
 
           <div className="divide-y divide-[#EFEAE0]">
-            {/* Rule 1: Pay every Sunday */}
-            <div className="py-3.5 first:pt-1 flex items-start gap-3.5">
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F1EB] text-[#165432]">
-                <Calendar className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <div className="space-y-0.5">
-                {showEn && (
-                  <div className="text-sm font-semibold text-[#17231C]">
-                    Pay every Sunday
-                  </div>
-                )}
-                {showSw && (
-                  <div className="text-sm font-semibold text-[#165432]">
-                    Lipa kila Jumapili
-                  </div>
-                )}
-                <div className="text-xs text-[#55635A]">
-                  {showEn && 'Payment of the week must be made every Sunday.'}
-                  {showEn && showSw && ' · '}
-                  {showSw && 'Malipo ya wiki lazima yafanyike kila Jumapili.'}
-                </div>
-              </div>
-            </div>
+<div className="rounded-2xl bg-[#165432] text-white p-5 leading-relaxed">{t("Save TSh 30,000 each month starting January 2027. Pay by the 7th of the following month. Late fine: TSh 5,000.","Weka akiba ya TSh 30,000 kila mwezi kuanzia Januari 2027. Lipa ifikapo tarehe 7 ya mwezi unaofuata. Faini ya kuchelewa ni TSh 5,000.")}</div>
 
-            {/* Rule 2: Minimum TSh 12,000 */}
-            <div className="py-3.5 flex items-start gap-3.5">
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F1EB] text-[#165432]">
-                <Coins className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <div className="space-y-0.5">
-                {showEn && (
-                  <div className="text-sm font-semibold text-[#17231C] font-mono tabular-nums">
-                    Minimum TSh {weeklyMin.toLocaleString('en-US')}
-                  </div>
-                )}
-                {showSw && (
-                  <div className="text-sm font-semibold text-[#165432] font-mono tabular-nums">
-                    Kiwango cha chini TSh {weeklyMin.toLocaleString('en-US')}
-                  </div>
-                )}
-                <div className="text-xs text-[#55635A]">
-                  {showEn &&
-                    `10,000 Hisa + 2,000 Jamii (paying above ${weeklyMin.toLocaleString('en-US')} boosts Hisa).`}
-                  {showEn && showSw && ' · '}
-                  {showSw &&
-                    'Hisa 10,000 + Jamii 2,000 (unaweza kulipa zaidi kuongeza Hisa).'}
-                </div>
-              </div>
-            </div>
-
-            {/* Rule 3: No payment: fine TSh 5,000 */}
-            <div className="py-3.5 last:pb-1 flex items-start gap-3.5">
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FBF0DA] text-[#C86D14]">
-                <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <div className="space-y-0.5">
-                {showEn && (
-                  <div className="text-sm font-semibold text-[#17231C] font-mono tabular-nums">
-                    No payment: fine TSh {sundayFine.toLocaleString('en-US')}
-                  </div>
-                )}
-                {showSw && (
-                  <div className="text-sm font-semibold text-[#C86D14] font-mono tabular-nums">
-                    Kutolipa Jumapili: faini TSh {sundayFine.toLocaleString('en-US')}
-                  </div>
-                )}
-                <div className="text-xs text-[#55635A]">
-                  {showEn && 'Missing weekly Sunday payment results in a 5,000 TSH fine.'}
-                  {showEn && showSw && ' · '}
-                  {showSw && 'Kutolipa Jumapili kunaleta faini ya 5,000 TSH.'}
-                </div>
-              </div>
-            </div>
           </div>
         </section>
 
@@ -414,22 +320,6 @@ export default function ResourcesView({
                   </span>
                   <span className="text-sm font-semibold text-[#17231C]">
                     {t('Group constitution & policy', 'Katiba na kanuni za kikundi')}
-                  </span>
-                </div>
-                <ChevronRight className="h-4 w-4 text-[#8A948D] shrink-0" aria-hidden="true" />
-              </button>
-
-              <button
-                type="button"
-                onClick={onGoToLoanForm}
-                className="w-full min-h-[52px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#FAF7F0] transition-colors"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#E8F1EB] text-[#165432]">
-                    <FileText className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <span className="text-sm font-semibold text-[#17231C]">
-                    {t('Loan form', 'Fomu ya mkopo')}
                   </span>
                 </div>
                 <ChevronRight className="h-4 w-4 text-[#8A948D] shrink-0" aria-hidden="true" />
@@ -489,7 +379,7 @@ export default function ResourcesView({
                     <BarChart3 className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <span className="text-sm font-semibold text-[#17231C]">
-                    {t('Contribution report shared', 'Ripoti ya michango na gawio')}
+                    {t('Contribution report shared', 'Ripoti ya akiba')}
                   </span>
                 </div>
                 <ChevronRight className="h-4 w-4 text-[#8A948D] shrink-0" aria-hidden="true" />
@@ -594,7 +484,7 @@ export default function ResourcesView({
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Kanuni za Mikopo / Loan Guidelines 2026"
+placeholder="Savings guidelines / Kanuni za akiba"
                 className="w-full min-h-[44px] rounded-xl border border-[#DDD4BE] bg-white px-3 py-2 text-sm text-[#17231C] focus:border-[#165432] focus:outline-none"
               />
             </div>

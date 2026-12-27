@@ -150,16 +150,14 @@ export default function AdminWindow({
   const [adjustSubmitting, setAdjustSubmitting] = useState(false);
   const [adjustError, setAdjustError] = useState<string | null>(null);
 
-  const weekWindow = useMemo(() => getCurrentWeekWindow(), []);
-  const sundayMinTsh = (group?.sharePriceTsh ?? 10000) + (group?.socialFundTsh ?? 2000);
-  const sundayFineTsh = group?.sundayFineTsh ?? 5000;
+const weekWindow=getCurrentWeekWindow(), sundayMinTsh=30000,sundayFineTsh=5000;
 
   const sundayRollCall = useMemo(() => {
     const weeklyByMember: Record<string, number> = {};
     for (const p of payments) {
       if (p.status === 'reversed') continue;
-      if (p.category !== 'weekly_contribution' && p.category !== 'shares') continue;
-      const ms = getTimestampMs(p.createdAt);
+      if (p.category !== 'weekly_contribution') continue;
+const ms=p.contributionWeekStartMs??getTimestampMs(p.createdAt);
       if (ms !== null && ms >= weekWindow.startMs && ms <= weekWindow.endMs) {
         weeklyByMember[p.memberId] = (weeklyByMember[p.memberId] || 0) + Number(p.amountTsh || 0);
       }
@@ -242,8 +240,8 @@ export default function AdminWindow({
         </h2>
         <p className="mt-1.5 text-sm text-[#55635A] max-w-xl">
           {t(
-            'The Admin Window tracks every member’s total Hisa, active loans, loan repayments, and member application details. Sign in with the group admin account to manage the full ledger.',
-            'Dirisha la Msimamizi hufuatilia jumla ya Hisa za kila mwanachama, mikopo hai, marejesho ya mikopo, na taarifa za usajili. Ingia na akaunti ya msimamizi ili kusimamia leja.'
+'Sign in to manage savings.', 'Ingia kusimamia akiba.'
+
           )}
         </p>
       </div>
@@ -514,17 +512,17 @@ export default function AdminWindow({
   const sundayWhatsAppMsg =
     sundayRollCall.pendingNumbers.length > 0
       ? t(
-          `Tujenge Hub VICOBA Sunday Roll-Call (${weekWindow.sundayDateStr}): Minimum 12,000 TSH due (extra goes to Hisa). Missing Sunday incurs 5,000 TSH fine. Pending: ${sundayRollCall.pendingNumbers.join(', ')}.`,
-          `Ukumbusho wa Jumapili Tujenge Hub (${weekWindow.sundayDateStr}): Kiwango cha chini 12,000 TSH (ziada huongeza Hisa). Kukosa Jumapili kuna faini ya 5,000 TSH. Wanaosubiriwa: ${sundayRollCall.pendingNumbers.join(', ')}.`
+'Save TSh 30,000 each month starting January 2027. Pay by the 7th of the following month. Late fine: TSh 5,000.','Weka akiba ya TSh 30,000 kila mwezi kuanzia Januari 2027. Lipa ifikapo tarehe 7 ya mwezi unaofuata. Faini ya kuchelewa ni TSh 5,000.'
+
         )
       : t(
-          `Tujenge Hub VICOBA Sunday Roll-Call (${weekWindow.sundayDateStr}): All ${members.length} members have paid >= 12,000 TSH this week!`,
-          `Orodha ya Jumapili Tujenge Hub (${weekWindow.sundayDateStr}): Wanachama wote ${members.length} wameshalipa >= 12,000 TSH wiki hii!`
+'All members have saved this month.', 'Wanachama wote wameweka akiba mwezi huu.'
+
         );
 
   const inviteWhatsAppMsg = t(
-    `Join our Tujenge Hub VICOBA group! Open this link to apply and receive your Member Number instantly: ${shareUrl}`,
-    `Jiunge na kikundi chetu cha Tujenge Hub VICOBA! Fungua kiungo hiki kujisajili na kupata Namba yako ya Mwanachama papo hapo: ${shareUrl}`
+    `Join our Tujenge Hub group! Open this link to apply and receive your Member Number instantly: ${shareUrl}`,
+    `Jiunge na kikundi chetu cha Tujenge Hub! Fungua kiungo hiki kujisajili na kupata Namba yako ya Mwanachama papo hapo: ${shareUrl}`
   );
 
   return (
@@ -580,129 +578,7 @@ export default function AdminWindow({
         </div>
       </div>
 
-      {/* Screen 3 KPI Strip: Total hisa, Loans out, Repaid + Total Group Pool */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="rounded-2xl border border-[#E5DEC9] bg-white p-4 sm:p-5 shadow-xs">
-          <div className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#E8F1EB] text-[#165432]">
-            <Coins className="h-4 w-4" aria-hidden="true" />
-          </div>
-          <div className="mt-2.5 text-xs text-[#55635A]">{t('Total hisa', 'Jumla ya Hisa')}</div>
-          <div className="mt-0.5 font-mono text-lg sm:text-xl font-bold tabular-nums text-[#17231C]">
-            TSh {Math.round(totalMemberHisaTsh).toLocaleString('en-US')}
-          </div>
-          <div className="mt-1 font-mono text-[11px] tabular-nums text-[#55635A]">
-            {group?.totalShares ?? 0} {t('shares · 12k min', 'hisa · 12k min')}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-[#E5DEC9] bg-white p-4 sm:p-5 shadow-xs">
-          <div className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#FBF0DA] text-[#C86D14]">
-            <Handshake className="h-4 w-4" aria-hidden="true" />
-          </div>
-          <div className="mt-2.5 text-xs text-[#55635A]">{t('Loans out', 'Mikopo nje')}</div>
-          <div className="mt-0.5 font-mono text-lg sm:text-xl font-bold tabular-nums text-[#C86D14]">
-            TSh {Math.round(group?.totalLoanOutTsh ?? 0).toLocaleString('en-US')}
-          </div>
-          <div className="mt-1 text-[11px] text-[#55635A]">
-            {membersWithLoansCount}{' '}
-            {membersWithLoansCount === 1
-              ? t('member with loan', 'mwanachama ana mkopo')
-              : t('members with loan', 'wanachama wana mikopo')}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-[#E5DEC9] bg-white p-4 sm:p-5 shadow-xs">
-          <div className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#E8F1EB] text-[#165432]">
-            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-          </div>
-          <div className="mt-2.5 text-xs text-[#55635A]">{t('Repaid', 'Marejesho')}</div>
-          <div className="mt-0.5 font-mono text-lg sm:text-xl font-bold tabular-nums text-[#165432]">
-            TSh {Math.round(group?.totalLoanRepaidTsh ?? totalLoanPaymentsTsh).toLocaleString('en-US')}
-          </div>
-          <div className="mt-1 text-[11px] text-[#55635A]">
-            {t('Loan repayments', 'Marejesho ya mikopo')}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-[#E5DEC9] bg-white p-4 sm:p-5 shadow-xs">
-          <div className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#E8F1EB] text-[#165432]">
-            <Users className="h-4 w-4" aria-hidden="true" />
-          </div>
-          <div className="mt-2.5 text-xs text-[#55635A]">{t('Total group pool', 'Mfuko mkuu')}</div>
-          <div className="mt-0.5 font-mono text-lg sm:text-xl font-bold tabular-nums text-[#17231C]">
-            TSh {Math.round(group?.totalGroupPoolTsh ?? 0).toLocaleString('en-US')}
-          </div>
-          <div className="mt-1 font-mono text-[11px] tabular-nums text-[#55635A]">
-            {members.length} {t('members', 'wanachama')} · TUJ-
-            {String(group?.nextMemberSeq ?? members.length + 1).padStart(3, '0')}
-          </div>
-        </div>
-      </div>
-
-      {/* Screen 3: "Collected this quarter" Card with 4-Week Bar Chart */}
-      <section className="rounded-2xl border border-[#E5DEC9] bg-white p-5 sm:p-6 shadow-xs space-y-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div>
-            <div className="text-xs font-medium text-[#55635A]">
-              {t('Collected this quarter', 'Makusanyo ya robo mwaka huu')}
-            </div>
-            <div className="mt-1 font-mono text-2xl sm:text-3xl font-bold tabular-nums text-[#17231C]">
-              TSh {Math.round(quarterlyChart.totalQuarterCollected).toLocaleString('en-US')}
-            </div>
-          </div>
-          <span className="font-mono text-xs text-[#165432] font-semibold">
-            {t('4-Week Rolling Activity', 'Mwenendo wa Wiki 4')}
-          </span>
-        </div>
-
-        <div className="pt-2">
-          <div className="flex items-end gap-3 h-40">
-            {/* Y-axis scale labels */}
-            <div className="flex flex-col justify-between h-full pb-6 pr-1 font-mono text-[10px] tabular-nums text-[#8A948D] text-right shrink-0">
-              <span>{formatCompactAxis(quarterlyChart.scaleTop)}</span>
-              <span>{formatCompactAxis(Math.round(quarterlyChart.scaleTop * 0.66))}</span>
-              <span>{formatCompactAxis(Math.round(quarterlyChart.scaleTop * 0.33))}</span>
-              <span>0</span>
-            </div>
-
-            {/* 4 Vertical Green Columns */}
-            <div className="flex-1 grid grid-cols-4 gap-3 sm:gap-5 h-full items-end border-b border-[#EFEAE0] pb-6 relative">
-              {quarterlyChart.bars.map((bar) => {
-                const ratio =
-                  quarterlyChart.scaleTop > 0
-                    ? Math.min(1, bar.amountTsh / quarterlyChart.scaleTop)
-                    : 0;
-                const heightPct = bar.amountTsh > 0 ? Math.max(12, Math.round(ratio * 100)) : 4;
-                return (
-                  <div key={bar.label} className="h-full flex flex-col items-center justify-end group">
-                    <div className="w-full max-w-[54px] flex-1 flex items-end justify-center">
-                      <div
-                        title={`${bar.label}: ${formatTsh(bar.amountTsh)}`}
-                        style={{ height: `${heightPct}%` }}
-                        className={`w-full rounded-t-lg transition-colors ${
-                          bar.amountTsh > 0
-                            ? 'bg-[#165432] group-hover:bg-[#114226]'
-                            : 'bg-[#E4EDE7]'
-                        }`}
-                      />
-                    </div>
-                    <span className="mt-2 -mb-6 text-[11px] font-medium text-[#55635A] whitespace-nowrap">
-                      {bar.label}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-[#55635A]">
-            {quarterlyChart.bars.map((bar) => (
-              <span key={bar.label}>
-                {bar.label}: <strong className="text-[#17231C]">{formatTsh(bar.amountTsh)}</strong>
-              </span>
-            ))}
-          </div>
-        </div>
-      </section>
+<div className="rounded-2xl bg-[#165432] text-white p-6">{t("Total member savings","Jumla ya akiba")}<p className="text-3xl font-bold">{formatTsh(totalMemberHisaTsh)}</p></div>
 
       {/* Sunday Roll-Call & Auto-Fine Tracker */}
       <section className="rounded-2xl border border-[#E5DEC9] bg-white overflow-hidden shadow-xs">
@@ -712,14 +588,14 @@ export default function AdminWindow({
             <div>
               <h2 className="font-display text-base font-bold text-[#17231C]">
                 {t(
-                  'Sunday Roll-Call & Auto-Fine Tracker',
-                  'Orodha ya Malipo ya Jumapili na Faini'
+'Monthly savings', 'Akiba ya mwezi'
+
                 )}
               </h2>
               <p className="text-xs text-[#55635A]">
                 {t(
-                  `Week ${weekWindow.weekLabel} (Sunday ${weekWindow.sundayDateStr}) · ${sundayRollCall.paidCount}/${members.length} paid >= ${formatTsh(sundayMinTsh)}`,
-                  `Wiki ${weekWindow.weekLabel} (Jumapili ${weekWindow.sundayDateStr}) · ${sundayRollCall.paidCount}/${members.length} wamelipa >= ${formatTsh(sundayMinTsh)}`
+`Month ${weekWindow.weekLabel} · Due ${weekWindow.sundayDateStr} · ${sundayRollCall.paidCount}/${members.length}`,`Mwezi ${weekWindow.weekLabel} · Mwisho ${weekWindow.sundayDateStr} · ${sundayRollCall.paidCount}/${members.length}`
+
                 )}
               </p>
             </div>
@@ -740,8 +616,8 @@ export default function AdminWindow({
                 <BellRing className="h-3.5 w-3.5" />
               )}
               {sundayAlertSent
-                ? t('Sunday Reminder Sent', 'Ukumbusho Umetumwa')
-                : t('Send Sunday Reminder', 'Tuma Ukumbusho wa Jumapili')}
+                ? t('Monthly Reminder Sent', 'Ukumbusho Umetumwa')
+                : t('Send Monthly Reminder', 'Tuma Ukumbusho wa mwezi')}
             </button>
 
             <a
@@ -778,12 +654,12 @@ export default function AdminWindow({
                       }`}
                     >
                       {isPaid
-                        ? t('Paid This Week', 'Amelipa Wiki Hii')
-                        : t('Pending Sunday Pay', 'Anasubiriwa Jumapili')}
+? t('Paid this month','Amelipa mwezi huu')
+                        : t('Pending deposit', 'Inasubiriwa')}
                     </span>
                   </div>
                   <div className="font-mono tabular-nums text-[#55635A]">
-                    {t('Paid this week', 'Wiki hii')}: {formatTsh(paidThisWeekTsh)}
+{t("Saved this month","Akiba ya mwezi")}: {formatTsh(paidThisWeekTsh)}
                     {unpaidFine > 0 && (
                       <span className="text-red-700 font-semibold ml-2">
                         · {t('Unpaid Fine', 'Deni la Faini')}: {formatTsh(unpaidFine)}
@@ -802,23 +678,9 @@ export default function AdminWindow({
                         }
                         className="min-h-[38px] rounded-lg border border-[#E5DEC9] bg-white px-3 py-1.5 font-medium text-[#37463D] hover:bg-[#FAF7F0] whitespace-nowrap"
                       >
-                        {t('Record Weekly', 'Rekodi Wiki')}
+                        {t('Record savings', 'Rekodi akiba')}
                       </button>
-                      <button
-                        type="button"
-                        disabled={finingMemberId === member.id || finedNow}
-                        onClick={() => handleApplyFine(member)}
-                        className="min-h-[38px] inline-flex items-center gap-1 rounded-lg bg-[#C86D14] px-3 py-1.5 font-semibold text-white hover:bg-[#A6580E] disabled:opacity-60 whitespace-nowrap"
-                      >
-                        {finingMemberId === member.id ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : finedNow ? (
-                          <Check className="h-3.5 w-3.5" />
-                        ) : null}
-                        {finedNow
-                          ? t('Fine Applied', 'Faini Imewekwa')
-                          : t(`Apply ${formatTsh(sundayFineTsh)} Fine`, `Weka Faini ${formatTsh(sundayFineTsh)}`)}
-                      </button>
+
                     </>
                   )}
                   {isPaid && (
@@ -834,82 +696,14 @@ export default function AdminWindow({
         </div>
       </section>
 
-      {/* Pending Member Loan Applications */}
-      {pendingLoans.length > 0 && (
-        <section className="rounded-2xl border border-[#C6DFCF] bg-white overflow-hidden shadow-xs">
-          <div className="px-5 py-4 border-b border-[#EFEAE0] flex items-center justify-between">
-            <div>
-              <h2 className="font-display text-base font-bold text-[#17231C]">
-                {t('Pending Loan Applications', 'Maombi ya Mikopo Yanayosubiri')} ({pendingLoans.length})
-              </h2>
-              <p className="text-xs text-[#55635A]">
-                {t(
-                  'Submitted by members via the Loan Application Form.',
-                  'Yaliyowasilishwa na wanachama kupitia fomu ya mkopo.'
-                )}
-              </p>
-            </div>
-          </div>
-          <div className="divide-y divide-[#EFEAE0]">
-            {pendingLoans.map((loan) => (
-              <div
-                key={loan.id}
-                className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-              >
-                <div className="space-y-1 text-xs">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono font-bold text-[#165432]">
-                      {loan.memberNumber}
-                    </span>
-                    <span className="font-semibold text-[#17231C]">
-                      {loan.memberName}
-                    </span>
-                    <span className="text-[#8A948D]">·</span>
-                    <span className="font-mono font-semibold text-[#17231C]">
-                      {formatTsh(loan.principalTsh)}
-                    </span>
-                    <span className="text-[#55635A]">
-                      ({t('Total w/', 'Jumla na')} {interestPct}%: {formatTsh(loan.totalDueTsh)} · {loan.durationMonths} {t('mo', 'miezi')})
-                    </span>
-                  </div>
-                  <p className="text-[#4B5850]">
-                    {t('Purpose', 'Sababu')}: {loan.purpose}
-                    {loan.guarantorName ? ` · ${t('Guarantor', 'Mdhamini')}: ${loan.guarantorName}` : ''}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    disabled={processingLoanId === loan.id}
-                    onClick={() => handleApproveLoan(loan)}
-                    className="min-h-[40px] rounded-xl bg-[#165432] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#114226] disabled:opacity-60"
-                  >
-                    {t('Approve Loan', 'Idhinisha Mkopo')}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={processingLoanId === loan.id}
-                    onClick={() => handleDeclineLoan(loan.id)}
-                    className="min-h-[40px] rounded-xl border border-[#E5DEC9] bg-white px-3.5 py-2 text-xs font-medium text-[#37463D] hover:bg-[#FAF7F0] disabled:opacity-60"
-                  >
-                    {t('Decline', 'Kataa')}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
       {/* Members Directory & Admin Action Ledger (Matching Screen 3 Members Card) */}
       <section className="rounded-2xl border border-[#E5DEC9] bg-white overflow-hidden shadow-xs">
         <div className="px-5 py-4 border-b border-[#EFEAE0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-base font-bold text-[#17231C]">
               {t(
-                'Members · Hisa, Loan & Loan Payment',
-                'Wanachama · Hisa, Mkopo na Marejesho'
+'Member savings','Akiba za wanachama'
+
               )}
             </h2>
             <p className="text-xs text-[#55635A]">
@@ -1001,34 +795,14 @@ export default function AdminWindow({
                 <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#FAF7F0] p-3">
                   <div>
                     <span className="text-[#55635A] block">
-                      Hisa ({member.totalShares} {t('sh', 'hisa')})
+{t("Savings","Akiba")}
                     </span>
                     <span className="font-mono font-semibold tabular-nums text-[#17231C]">
                       {formatTsh(member.totalSavedTsh)}
                     </span>
                   </div>
-                  <div>
-                    <span className="text-[#55635A] block">Jamii</span>
-                    <span className="font-mono font-semibold tabular-nums text-[#17231C]">
-                      {formatTsh(member.socialFundTsh)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[#55635A] block">{t('Loan Remaining', 'Deni la Mkopo')}</span>
-                    <span
-                      className={`font-mono font-semibold tabular-nums ${
-                        hasLoan ? 'text-[#C86D14]' : 'text-[#165432]'
-                      }`}
-                    >
-                      {hasLoan ? formatTsh(member.activeLoanBalanceTsh) : t('Clear', 'Hana Deni')}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[#55635A] block">{t('Loan Repaid', 'Mkopo Uliorejeshwa')}</span>
-                    <span className="font-mono font-semibold tabular-nums text-[#17231C]">
-                      {formatTsh(member.totalLoanRepaidTsh || 0)}
-                    </span>
-                  </div>
+<div>{t("Fines due","Faini")} · {formatTsh(member.unpaidFineTsh||0)}</div>
+
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -1042,18 +816,9 @@ export default function AdminWindow({
                     }
                     className="flex-1 min-h-[40px] rounded-xl border border-[#E5DEC9] bg-white px-3 py-2 text-xs font-medium text-[#37463D] hover:bg-[#FAF7F0]"
                   >
-                    {hasLoan ? t('Record Loan Pay', 'Rekodi Mkopo') : t('Pay Weekly', 'Lipa Wiki')}
+                    {hasLoan ? t('Record Loan Pay', 'Rekodi Mkopo') : t('Record savings', 'Weka akiba')}
                   </button>
-                  {!hasLoan && (
-                    <button
-                      type="button"
-                      onClick={() => handleOpenLoanModal(member)}
-                      className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1 rounded-xl bg-[#165432] px-3 py-2 text-xs font-semibold text-white hover:bg-[#114226]"
-                    >
-                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                      {t('Issue Loan', 'Toa Mkopo')}
-                    </button>
-                  )}
+
                 </div>
               </div>
             );
@@ -1067,11 +832,11 @@ export default function AdminWindow({
               <tr className="border-b border-[#EFEAE0] bg-[#FAF7F0] text-[11px] font-semibold text-[#55635A]">
                 <th className="py-3 px-4">{t('Member No.', 'Namba')}</th>
                 <th className="py-3 px-4">{t('Full Name', 'Jina Kamili')}</th>
-                <th className="py-3 px-4 text-right">{t('Hisa (Shares)', 'Hisa')}</th>
-                <th className="py-3 px-4 text-right">{t('Total Hisa', 'Jumla Hisa')}</th>
-                <th className="py-3 px-4 text-right">Jamii</th>
-                <th className="py-3 px-4 text-right">{t('Loan Balance', 'Salio Mkopo')}</th>
-                <th className="py-3 px-4 text-right">{t('Loan Paid', 'Mkopo Uliolipwa')}</th>
+<th>{t("Savings","Akiba")}</th>
+
+<th>{t("Fines due","Faini")}</th>
+
+
                 <th className="py-3 px-4 text-right">{t('Actions', 'Hatua')}</th>
               </tr>
             </thead>
@@ -1101,27 +866,12 @@ export default function AdminWindow({
                         {member.preferredNetwork} · {member.maskedPhone}
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-right font-mono font-semibold tabular-nums text-[#17231C]">
-                      {member.totalShares}
-                    </td>
+
                     <td className="py-3 px-4 text-right font-mono tabular-nums text-[#17231C] whitespace-nowrap">
                       {formatTsh(member.totalSavedTsh)}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-[#55635A] whitespace-nowrap">
-                      {formatTsh(member.socialFundTsh)}
-                    </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      {hasLoan ? (
-                        <span className="font-mono font-semibold tabular-nums text-[#C86D14]">
-                          {formatTsh(member.activeLoanBalanceTsh)}
-                        </span>
-                      ) : (
-                        <span className="font-medium text-[#165432]">{t('Clear', 'Safi')}</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-[#165432] whitespace-nowrap">
-                      {formatTsh(member.totalLoanRepaidTsh || 0)}
-                    </td>
+<td className="text-right px-4">{formatTsh(member.unpaidFineTsh||0)}</td>
+
                     <td className="py-3 px-4 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
                         <button
@@ -1142,18 +892,9 @@ export default function AdminWindow({
                           }
                           className="rounded-lg border border-[#E5DEC9] bg-white px-2.5 py-1.5 text-[11px] font-medium text-[#37463D] hover:bg-[#FAF7F0] transition-colors"
                         >
-                          {hasLoan ? t('Record Pay', 'Rekodi') : t('Pay Weekly', 'Lipa Wiki')}
+                          {hasLoan ? t('Record Pay', 'Rekodi') : t('Record savings', 'Weka akiba')}
                         </button>
-                        {!hasLoan && (
-                          <button
-                            type="button"
-                            onClick={() => handleOpenLoanModal(member)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#165432] px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-[#114226] transition-colors"
-                          >
-                            <Plus className="h-3 w-3" aria-hidden="true" />
-                            {t('Loan', 'Mkopo')}
-                          </button>
-                        )}
+
                       </div>
                     </td>
                   </tr>
@@ -1169,171 +910,6 @@ export default function AdminWindow({
             </tbody>
           </table>
         </div>
-      </section>
-
-      {/* Jamii Emergency Fund Payout Log & Record Disbursement */}
-      <section className="rounded-2xl border border-[#E5DEC9] bg-white overflow-hidden shadow-xs">
-        <div className="px-5 py-4 border-b border-[#EFEAE0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-2.5">
-            <HeartHandshake className="h-5 w-5 text-[#165432] shrink-0 mt-0.5" aria-hidden="true" />
-            <div>
-              <h2 className="font-display text-base font-bold text-[#17231C]">
-                {t('Jamii Emergency Fund Payout Log', 'Kumbukumbu za Misaada ya Mfuko wa Jamii')}
-              </h2>
-              <p className="text-xs text-[#55635A] font-mono tabular-nums">
-                {t('Collected', 'Ndani')}: {formatTsh(jamiiStats.totalCollected)} ·{' '}
-                {t('Paid Out', 'Imetolewa')}: {formatTsh(jamiiStats.totalPaidOut)} ·{' '}
-                <strong className="text-[#165432]">
-                  {t('Balance', 'Salio')}: {formatTsh(jamiiStats.remaining)}
-                </strong>
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (!jamiiMemberId && members[0]) setJamiiMemberId(members[0].id);
-              setShowJamiiForm(!showJamiiForm);
-            }}
-            className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-[#165432] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#114226] whitespace-nowrap self-start sm:self-auto"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            {showJamiiForm
-              ? t('Close Form', 'Funga Fomu')
-              : t('Record Jamii Payout', 'Rekodi Malipo ya Jamii')}
-          </button>
-        </div>
-
-        {showJamiiForm && (
-          <form onSubmit={handleRecordJamiiPayout} className="p-5 bg-[#FAF7F0] border-b border-[#EFEAE0] space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-              <div>
-                <label htmlFor="jamii-member" className="block text-xs font-medium text-[#37463D] mb-1">
-                  {t('Recipient Member', 'Mwanachama')}
-                </label>
-                <select
-                  id="jamii-member"
-                  value={jamiiMemberId || members[0]?.id || ''}
-                  onChange={(e) => setJamiiMemberId(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#DDD4BE] bg-white px-3 py-2 text-xs text-[#17231C] focus:border-[#165432] focus:outline-none"
-                >
-                  {members.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.memberNumber} — {m.fullName}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="jamii-reason" className="block text-xs font-medium text-[#37463D] mb-1">
-                  {t('Emergency Reason', 'Sababu ya Dharura')}
-                </label>
-                <select
-                  id="jamii-reason"
-                  value={jamiiReason}
-                  onChange={(e) => setJamiiReason(e.target.value as JamiiPayoutReason)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#DDD4BE] bg-white px-3 py-2 text-xs text-[#17231C] focus:border-[#165432] focus:outline-none"
-                >
-                  {JAMII_REASONS.map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="jamii-amt" className="block text-xs font-medium text-[#37463D] mb-1">
-                  {t('Amount (TSH)', 'Kiasi (TSH)')}
-                </label>
-                <input
-                  id="jamii-amt"
-                  type="number"
-                  min={1000}
-                  step={1000}
-                  required
-                  value={jamiiAmountTsh}
-                  onChange={(e) => setJamiiAmountTsh(Number(e.target.value) || 0)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#DDD4BE] bg-white px-3 py-2 font-mono text-xs text-[#17231C] focus:border-[#165432] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="jamii-date" className="block text-xs font-medium text-[#37463D] mb-1">
-                  {t('Payout Date', 'Tarehe ya Malipo')}
-                </label>
-                <input
-                  id="jamii-date"
-                  type="date"
-                  required
-                  value={jamiiDate}
-                  onChange={(e) => setJamiiDate(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#DDD4BE] bg-white px-3 py-2 font-mono text-xs text-[#17231C] focus:border-[#165432] focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="jamii-notes" className="block text-xs font-medium text-[#37463D] mb-1">
-                {t('Notes / Hospital or Family Details', 'Maelezo ya Msaada')}
-              </label>
-              <input
-                id="jamii-notes"
-                type="text"
-                required
-                value={jamiiNotes}
-                onChange={(e) => setJamiiNotes(e.target.value)}
-                placeholder="e.g. Solidarity support for hospital bill"
-                className="w-full min-h-[44px] rounded-xl border border-[#DDD4BE] bg-white px-3 py-2 text-xs text-[#17231C] focus:border-[#165432] focus:outline-none"
-              />
-            </div>
-
-            {jamiiError && (
-              <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-                {jamiiError}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={jamiiSubmitting}
-              className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[#165432] px-4 py-2 text-xs font-semibold text-white hover:bg-[#114226] disabled:opacity-60"
-            >
-              {jamiiSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {t('Approve & Record Jamii Payout', 'Idhinisha na Hifadhi Malipo ya Jamii')}
-            </button>
-          </form>
-        )}
-
-        {sortedJamiiPayouts.length === 0 ? (
-          <div className="p-6 text-center text-xs text-[#55635A]">
-            {t('No Jamii emergency payouts recorded yet.', 'Hakuna malipo ya dharura ya Jamii yaliyorekodiwa bado.')}
-          </div>
-        ) : (
-          <div className="divide-y divide-[#EFEAE0]">
-            {sortedJamiiPayouts.map((p) => (
-              <div
-                key={p.id}
-                className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
-              >
-                <div>
-                  <div className="font-semibold text-[#17231C]">
-                    <span className="font-mono text-[#165432] mr-1.5">{p.memberNumber}</span>
-                    {p.memberName} · <span className="text-[#4B5850]">{p.reason}</span>
-                  </div>
-                  <div className="text-[#55635A]">
-                    {p.payoutDate} · {p.notes}
-                  </div>
-                </div>
-                <div className="font-mono font-bold tabular-nums text-[#C86D14] whitespace-nowrap">
-                  -{formatTsh(p.amountTsh)}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
       </section>
 
       {/* Payments, Mistake Reversals & Immutable Audit Trail */}
@@ -1379,7 +955,7 @@ export default function AdminWindow({
                   )}
                 </div>
                 <div className="text-[#55635A]">
-                  {p.provider} · {p.category.replace(/_/g, ' ')} · {formatTimestamp(p.createdAt)}
+                  {p.provider} · {p.category==='weekly_contribution'?t('Savings','Akiba'):p.category.replace(/_/g, ' ')} · {formatTimestamp(p.createdAt)}
                   {p.adjustmentReason && (
                     <span className="text-[#4B5850]"> · {t('Reason', 'Sababu')}: {p.adjustmentReason}</span>
                   )}
@@ -1448,99 +1024,6 @@ export default function AdminWindow({
           </div>
         )}
       </section>
-
-      {/* Who Has a Loan Section */}
-      <section className="rounded-2xl border border-[#E5DEC9] bg-white overflow-hidden shadow-xs">
-        <div className="px-5 py-4 border-b border-[#EFEAE0] flex items-center justify-between">
-          <div>
-            <h2 className="font-display text-base font-bold text-[#17231C]">
-              {t('Who Currently Has a Loan', 'Wanaomiliki Mikopo kwa Sasa')}
-            </h2>
-            <p className="text-xs text-[#55635A]">
-              {t(
-                `Active borrowers, interest (${interestPct}%), loan payments received, and remaining balances in TSH.`,
-                `Wakopaji hai, riba (${interestPct}%), marejesho yaliyopokelewa, na salio lililobaki kwa TSH.`
-              )}
-            </p>
-          </div>
-          <span className="font-mono text-xs tabular-nums text-[#C86D14] font-semibold">
-            {activeLoans.length} {activeLoans.length === 1 ? t('active loan', 'mkopo hai') : t('active loans', 'mikopo hai')}
-          </span>
-        </div>
-
-        {activeLoans.length === 0 ? (
-          <div className="p-8 text-center text-xs text-[#55635A]">
-            {t('No member currently holds an active loan.', 'Hakuna mwanachama mwenye mkopo hai kwa sasa.')}
-          </div>
-        ) : (
-          <div className="divide-y divide-[#EFEAE0]">
-            {activeLoans.map((loan) => (
-              <div
-                key={loan.id}
-                className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-mono font-bold text-[#165432]">
-                      {loan.memberNumber}
-                    </span>
-                    <span className="font-semibold text-[#17231C]">{loan.memberName}</span>
-                    <span className="text-[#C9BFA6]" aria-hidden="true">·</span>
-                    <span className="text-[#55635A]">{t('Due', 'Mwisho')} {loan.dueDate}</span>
-                  </div>
-                  <p className="text-xs text-[#4B5850]">
-                    {t('Purpose', 'Sababu')}: {loan.purpose}
-                    {loan.guarantorName ? ` · ${t('Guarantor', 'Mdhamini')}: ${loan.guarantorName}` : ''}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-5 sm:gap-6 text-xs">
-                  <div>
-                    <span className="block text-[#8A948D]">{t('Principal', 'Mkopo Halisi')}</span>
-                    <span className="font-mono tabular-nums text-[#17231C]">
-                      {formatTsh(loan.principalTsh)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-[#8A948D]">{t('Total w/ Interest', 'Jumla na Riba')}</span>
-                    <span className="font-mono tabular-nums text-[#17231C]">
-                      {formatTsh(loan.totalDueTsh)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-[#8A948D]">{t('Repaid', 'Imerejeshwa')}</span>
-                    <span className="font-mono tabular-nums text-[#165432]">
-                      {formatTsh(loan.repaidTsh)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-[#8A948D]">{t('Remaining', 'Bado')}</span>
-                    <span className="font-mono font-bold tabular-nums text-[#C86D14]">
-                      {formatTsh(loan.remainingTsh)}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onRecordPaymentForMember(loan.memberId, 'loan_repayment')}
-                    className="min-h-[40px] rounded-xl bg-[#C86D14] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#A6580E] transition-colors whitespace-nowrap"
-                  >
-                    {t('Record Repayment', 'Rekodi Marejesho')}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Phone OTP Readiness, Scheduled Cron & Real SMS Network Tester */}
-      <AdminOperationsPanel
-        pendingMemberNumbers={sundayRollCall.pendingNumbers}
-        nextMeetingTitle={nextMeeting?.title || 'Quarterly VICOBA Share-Out & Review'}
-        nextMeetingDate={nextMeeting?.meetingDate || '2026-11-29'}
-        sharePriceTsh={group?.sharePriceTsh ?? 10000}
-        socialFundTsh={group?.socialFundTsh ?? 2000}
-      />
 
       {/* Payment Adjustment / Reversal Modal */}
       {adjustModal && (
@@ -1722,8 +1205,8 @@ export default function AdminWindow({
                 </div>
                 <p className="text-[11px] text-[#55635A]">
                   {t(
-                    'Update the member’s phone number or paste their new Account ID (UID) if they changed SIM cards so their existing Hisa & loans reconnect automatically.',
-                    'Sasisha namba mpya ya simu au weka Account ID (UID) mpya ikiwa amebadilisha laini ili Hisa na mikopo yake irudi papo hapo.'
+'Link the new phone to existing savings.',
+'Unganisha simu mpya na akiba iliyopo.'
                   )}
                 </p>
                 <div>
@@ -1778,128 +1261,6 @@ export default function AdminWindow({
         </div>
       )}
 
-      {/* Issue New Loan Modal */}
-      {loanModalMember && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#17231C]/45 p-0 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="issue-loan-title"
-        >
-          <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl border border-[#E5DEC9] bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-[#EFEAE0] px-5 py-4">
-              <div>
-                <h3 id="issue-loan-title" className="font-display text-base font-semibold text-[#17231C]">
-                  {t('Issue Loan to', 'Toa Mkopo kwa')} {loanModalMember.fullName}
-                </h3>
-                <p className="text-xs text-[#55635A] font-mono">
-                  {loanModalMember.memberNumber} · {loanModalMember.totalShares} {t('shares', 'hisa')} ({formatTsh(loanModalMember.totalSavedTsh)})
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setLoanModalMember(null)}
-                aria-label="Close loan dialog"
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[#8A948D] hover:bg-[#FAF7F0] hover:text-[#17231C]"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleIssueLoan} className="p-5 space-y-4">
-              <div className="rounded-xl bg-[#FAF7F0] p-3 text-xs flex items-center justify-between">
-                <span className="text-[#55635A]">
-                  {t(`Max Eligible (${loanMultiplier}x shares)`, `Kikomo (${loanMultiplier}x hisa)`)}
-                </span>
-                <span className="font-mono font-semibold tabular-nums text-[#165432]">
-                  {formatTsh(loanModalMember.totalSavedTsh * loanMultiplier)}
-                </span>
-              </div>
-
-              <div>
-                <label htmlFor="loan-principal" className="block text-xs font-medium text-[#37463D] mb-1.5">
-                  {t('Principal Amount (TSH)', 'Kiasi cha Mkopo (TSH)')}
-                </label>
-                <input
-                  id="loan-principal"
-                  type="number"
-                  min={10000}
-                  step={5000}
-                  required
-                  value={principalTsh}
-                  onChange={(e) => setPrincipalTsh(Number(e.target.value) || 0)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#DDD4BE] bg-white px-3 py-2 font-mono text-sm text-[#17231C] focus:border-[#165432] focus:outline-none"
-                />
-                <div className="mt-1 text-xs text-[#55635A] font-mono tabular-nums">
-                  {t(`Total w/ ${interestPct}% interest`, `Jumla na riba ${interestPct}%`)}:{' '}
-                  {formatTsh(principalTsh + Math.round((principalTsh * interestPct) / 100))}
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="loan-months" className="block text-xs font-medium text-[#37463D] mb-1.5">
-                  {t('Repayment Period', 'Muda wa Marejesho')}
-                </label>
-                <select
-                  id="loan-months"
-                  value={durationMonths}
-                  onChange={(e) => setDurationMonths(Number(e.target.value))}
-                  className="w-full min-h-[44px] rounded-xl border border-[#DDD4BE] bg-white px-3 py-2 text-sm text-[#17231C] focus:border-[#165432] focus:outline-none"
-                >
-                  {[1, 2, 3, 4, 6].map((m) => (
-                    <option key={m} value={m}>
-                      {m} {m === 1 ? t('Month', 'Mwezi') : t('Months', 'Miezi')}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="loan-purpose" className="block text-xs font-medium text-[#37463D] mb-1.5">
-                  {t('Loan Purpose', 'Sababu ya Mkopo')}
-                </label>
-                <input
-                  id="loan-purpose"
-                  type="text"
-                  required
-                  value={purpose}
-                  onChange={(e) => setPurpose(e.target.value)}
-                  placeholder="e.g. Stocking shop inventory"
-                  className="w-full min-h-[44px] rounded-xl border border-[#DDD4BE] bg-white px-3 py-2 text-sm text-[#17231C] focus:border-[#165432] focus:outline-none"
-                />
-              </div>
-
-              {loanError && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700"
-                >
-                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>{loanError}</span>
-                </div>
-              )}
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setLoanModalMember(null)}
-                  className="min-h-[44px] rounded-xl border border-[#E5DEC9] bg-white px-4 py-2 text-xs font-medium text-[#37463D] hover:bg-[#FAF7F0]"
-                >
-                  {t('Cancel', 'Ghairi')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={loanSubmitting}
-                  className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[#165432] px-4 py-2 text-xs font-semibold text-white hover:bg-[#114226] disabled:opacity-60"
-                >
-                  {loanSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  {t('Approve & Notify Group', 'Idhinisha na Arifu Kikundi')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
