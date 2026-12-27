@@ -1,3 +1,4 @@
+import {Receipt} from './FamilyTools';
 import {monthCredit,monthAfter} from '../types/vicoba';
 import SavingsProgress from './SavingsProgress';
 import { useEffect, useMemo, useState } from 'react';
@@ -235,7 +236,7 @@ const sharePrice=30000,socialFundPrice=0,weeklyMinTsh=30000,sundayFineTsh=5000;
   );
   const myPayments = payments
     .filter((p) => p.memberId === currentMember.id)
-    .slice(0, 6);
+    ;
 
   const myPaidThisWeekTsh = payments.reduce((sum, p) => {
     if (p.memberId !== currentMember.id || p.status === 'reversed') return sum;
@@ -620,7 +621,7 @@ const sharePrice=30000,socialFundPrice=0,weeklyMinTsh=30000,sundayFineTsh=5000;
                         </div>
                         <div className="text-[#55635A] mt-0.5 font-mono text-[11px]">
                           {pay.provider} · {pay.reference} · {formatTimestamp(pay.createdAt)}
-                          {pay.status !== 'confirmed' ? ` · ${pay.status.toUpperCase()}` : ''}
+                          {pay.status !== 'confirmed' ? ` · ${pay.status.toUpperCase()}` : ''}<br/><Receipt payment={pay}/>
                         </div>
                       </div>
                     </div>

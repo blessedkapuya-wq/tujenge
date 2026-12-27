@@ -1,3 +1,4 @@
+import {InstallApp,FamilyPolls} from './components/FamilyTools';
 import SavingsProgress,{GroupSavings} from './components/SavingsProgress';
 import AccountSecurity from './components/AccountSecurity';
 import WeeklyConfirmations from './components/WeeklyConfirmations';
@@ -756,6 +757,8 @@ const shareUrl=window.location.origin+'/';
             }}
           />
         )}
+      {user&&(isAdmin||currentMember)&&['overview','member','admin'].includes(view)&&<FamilyPolls admin={isAdmin} active={currentMember?.status==='active'}/>}
+      {['overview','member','admin'].includes(view)&&<InstallApp/>}
       {user && <AccountSecurity user={user}/>}
 </main>
 

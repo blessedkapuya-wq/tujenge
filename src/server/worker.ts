@@ -2,7 +2,7 @@ import {monthCredit,monthAfter} from '../types/vicoba';
 import {createOperations} from './operations';
 import {getCurrentWeekWindow,normalizeTzPhone,MOBILE_NETWORKS} from '../types/vicoba';
 import {createLedgerDatabase,initializeLedger,type LedgerContext} from './ledger-storage';
-interface Env { DB:any; ASSETS:{fetch(request:Request):Promise<Response>} }
+interface Env { archive?:any; DB:any; ASSETS:{fetch(request:Request):Promise<Response>} }
 const encoder=new TextEncoder();
 const ADMIN_EMAIL='blessedkapuya@gmail.com';
 const COOKIE='tujenge_session';
@@ -224,6 +224,35 @@ const messages={en:'Save TSh 30,000 by the 7th of the following month. Late fine
   return {eatNow:{dateStr:eat.toISOString().slice(0,10),weekday:new Intl.DateTimeFormat('en-GB',{weekday:'short',timeZone:'Africa/Dar_es_Salaam'}).format(now),hour:eat.getUTCHours(),minute:eat.getUTCMinutes(),label},config,history,webhookConfigured:false,previewMessages:messages,messages,entry};
  },user.id,'Reminder settings');
 }
+async function familyPoll(env:Env,user:any,body:any){
+ requireValue(user,'Sign in first.',401);
+ return mutate(env,async store=>{
+  const key='polls/'+(body.op==='create'?crypto.randomUUID():string(body.id,60));
+  if(body.op==='create'){
+   requireValue(user.role==='admin','Admin only.',403);
+   const question=string(body.question,180);
+   requireValue(question.length>=3&&Array.isArray(body.options)&&body.options.length>=2&&body.options.length<=6,'Enter a question and 2–6 choices.');
+   const options=body.options.map((s:any)=>string(s,70));
+   requireValue(options.every(Boolean)&&new Set(options.map((s:string)=>s.toLowerCase())).size===options.length,'Use distinct choices.');
+   store.records[key]={question,options,created:Date.now(),votes:{},closed:false};return;
+  }
+  const poll=store.records[key];
+  requireValue(poll&&!poll.closed,'Poll is closed or unavailable.',409);
+  if(body.op==='close'){
+   requireValue(user.role==='admin','Admin only.',403);
+   poll.closed=true;return;
+  }
+  const member=rows(store.records,'members').find(m=>m.uid===user.id&&m.status==='active');
+  requireValue(member&&body.op==='vote','Active membership required.',403);
+  poll.votes[member.id]=amount(body.choice,0,poll.options.length-1);
+ },user.id,'Poll '+String(body.op).slice(0,10));
+}
+function pollSummary(p:any,member:any){
+ const counts=p.options.map(()=>0);
+ for(const i of Object.values(p.votes) as number[])counts[i]++;
+ return {question:p.question,options:p.options,created:p.created,closed:p.closed,counts,choice:member?p.votes[member.id]:undefined};
+}
+
 const application = {
  async fetch(request:Request,env:Env):Promise<Response>{
   const url=new URL(request.url);if(!url.pathname.startsWith('/api/'))return env.ASSETS.fetch(request);
@@ -233,6 +262,15 @@ const application = {
    if(write){requireValue(request.method==='POST','Method not allowed.',405);requireValue(request.headers.get('Origin')===url.origin,'Request origin rejected.',403);requireValue(request.headers.get('Content-Type')?.startsWith('application/json'),'JSON is required.',415);}
    let body:any={};if(write){const raw=await request.text();requireValue(raw.length<32768,'Request is too large.',413);try{body=JSON.parse(raw);}catch{throw new HttpError(400,'Invalid request.');}}
    const user=await actor(request,env);
+   if(url.pathname==='/api/polls'&&write){await familyPoll(env,user,body);return json({ok:true})}
+   if(url.pathname==='/api/archive'){
+    requireValue(user?.role==='admin','Admin only.',403);
+    requireValue(env.archive,'Archive unavailable.',503);
+    if(write)await env.archive.save(true);
+    const id=url.searchParams.get('id');
+    if(id)requireValue(/^[0-9a-f-]{36}$/.test(id),'Invalid snapshot.');
+    return env.archive.read(id);
+   }
    if(url.pathname==='/api/whatsapp'&&write){
     requireValue(user?.role==='member'&&typeof body.enabled==='boolean','Member consent required.',403);
     await mutate(env,async store=>{
@@ -287,6 +325,7 @@ let store=await state(env);if(user&&overdue(store.records).length){await settle(
      if(parts.length!==2)continue;
      const [collection]=parts;
  if(collection==='documents'&&data.category==='Policy'&&/loan|mkopo|mikopo|weekly|wiki|sunday|jumapili|hisa|jamii/i.test(data.title))continue;
+     if(collection==='polls'&&canViewLedger)visible[path]=pollSummary(data,members.find(m=>m.uid===user.id));
      if(collection==='_consent'&&user&&data.uid===store.records['members/'+parts[1]]?.uid&&(user.role==='admin'||user.id===data.uid))visible[path]=data;
      if(collection==='_invites'&&user?.role==='admin'&&data.active)visible[path]={created:data.created||0,group:!!data.group,cap:data.group?data.cap:1,used:data.used||0};
      if(collection==='groups'){
@@ -362,19 +401,64 @@ visible[path]={...group,memberCount,name:'Tujenge Hub',sharePriceTsh:30000,socia
 type WorkerEnvironment = Omit<Env, 'DB'> & {
   DB?: Env['DB'];
   LEDGER?: { idFromName(name: string): unknown; get(id: unknown): { fetch(request: Request): Promise<Response> } };
+  ARCHIVE?:any;
   TUJENGE_ADMIN_PASSWORD?: string;
 };
 
+// Only reachable over the internal ARCHIVE binding. Never forward public requests here.
+export class TujengeArchive {
+ constructor(private ctx:any){}
+ async fetch(request:Request){
+  const url=new URL(request.url),db=this.ctx.storage;
+  if(request.method==='POST'){
+   const copy:any=await request.json();
+   await db.transaction(async(tx:any)=>{
+    const list=await tx.get('index')||[];
+    if(list[0]?.source===copy.source&&list[0]?.revision>=copy.revision)return;
+    const id=crypto.randomUUID();
+    await tx.put('snapshot:'+id,copy);
+    list.unshift({id,at:copy.at,revision:copy.revision,source:copy.source,members:copy.members.length});
+    for(const item of list.splice(30))await tx.delete('snapshot:'+item.id);
+    await tx.put('index',list);
+   });
+   return json({ok:true});
+  }
+  const id=url.searchParams.get('id');
+  if(!id)return json({copies:await db.get('index')||[]});
+  const copy=await db.get('snapshot:'+id);
+  return copy?json(copy):json({error:'Snapshot unavailable'},404);
+ }
+}
 export class TujengeLedger {
+  private archiveBinding:any;
+  private savedRevision=-1;
+  private source='';
+  private async save(force=false){
+   if(!this.archiveBinding)return;
+   if(!force&&this.savedRevision>=0&&this.database.prepare('SELECT revision FROM tujenge_app_state WHERE id=1').first()?.revision===this.savedRevision)return;
+   const store=await state({DB:this.database,ASSETS:this.assets});
+   if(!force&&this.savedRevision>=store.revision)return;
+   const members=rows(store.records,'members').map(m=>({id:m.id,memberNumber:m.memberNumber,fullName:m.fullName,status:m.status,joinedAt:m.joinedAt}));
+   if(!members.length)return;
+   const financial=balances(store.records);
+   const copy={version:1,source:this.source,at:Date.now(),revision:store.revision,members,financial};
+   const response=await this.archiveBinding.fetch('https://archive.internal/',{method:'POST',body:JSON.stringify(copy)});
+   if(!response.ok)throw Error('Snapshot failed');
+   this.savedRevision=Math.max(this.savedRevision,store.revision);
+  }
   private readonly ready: Promise<void>;
   private readonly database;
   private readonly assets;
 
   constructor(context: LedgerContext, env: WorkerEnvironment) {
+    if(env.ARCHIVE)this.archiveBinding=env.ARCHIVE.get(env.ARCHIVE.idFromName('family-savings-v1'));
     this.database = createLedgerDatabase(context.storage);
     this.assets = env.ASSETS;
     this.ready = context.blockConcurrencyWhile(async () => {
       initializeLedger(context.storage);
+      const storage=context.storage as any;
+      this.source=await storage.get('backup-source')||crypto.randomUUID();
+      await storage.put('backup-source',this.source);
       const password = env.TUJENGE_ADMIN_PASSWORD;
       if (password && password.length >= 12 && password.length <= 128) {
         const existing = await this.database.prepare('SELECT id FROM tujenge_users WHERE role=?')
@@ -389,7 +473,12 @@ export class TujengeLedger {
 
   async fetch(request: Request) {
     await this.ready;
-    return application.fetch(request, { DB: this.database, ASSETS: this.assets });
+    const archive=this.archiveBinding?{save:(force:boolean)=>this.save(force),read:(id:string|null)=>this.archiveBinding.fetch('https://archive.internal/'+(id?'?id='+id:''))}:undefined;
+    const response=await application.fetch(request,{DB:this.database,ASSETS:this.assets,archive});
+    if(response.ok&&((request.method==='POST'&&['/api/action','/api/history','/api/auth/register'].includes(new URL(request.url).pathname))||new URL(request.url).pathname==='/api/workspace')){
+     try{await this.save()}catch{this.savedRevision=-1;console.error('Archive write failed. Will retry.')}
+    }
+    return response;
   }
 }
 

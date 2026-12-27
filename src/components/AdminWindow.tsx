@@ -1,3 +1,4 @@
+import {ArchivePanel} from './FamilyTools';
 import {monthCredit,monthAfter} from '../types/vicoba';
 import SavingsAdmin from './SavingsAdmin';
 import {api,refresh,currentRecords,subscribe} from '../lib/session';
@@ -587,6 +588,7 @@ const credit=monthCredit(p,weekWindow.startMs);
 
 <div className="rounded-2xl bg-[#165432] text-white p-6">{t("Total member savings","Jumla ya akiba")}<p className="text-3xl font-bold">{formatTsh(totalMemberHisaTsh)}</p></div>
 
+      <ArchivePanel/>
       <SavingsAdmin members={members} payments={payments} records={allRecords}/>
       {!!invites.length&&<details className="bg-white border rounded-xl p-4">
 <summary className="cursor-pointer font-semibold">{t('Active invitations','Mialiko hai')} ({invites.length})</summary>

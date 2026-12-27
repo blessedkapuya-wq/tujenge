@@ -11,12 +11,29 @@
     ]
   },
   "durable_objects": {
-    "bindings": [{ "name": "LEDGER", "class_name": "TujengeLedger" }]
+    "bindings": [
+      {
+        "name": "LEDGER",
+        "class_name": "TujengeLedger"
+      },
+      {
+        "name": "ARCHIVE",
+        "class_name": "TujengeArchive"
+      }
+    ]
   },
   "migrations": [
     {
       "tag": "tujenge-ledger-v1",
-      "new_sqlite_classes": ["TujengeLedger"]
+      "new_sqlite_classes": [
+        "TujengeLedger"
+      ]
+    },
+    {
+      "tag": "tujenge-archive-v1",
+      "new_sqlite_classes": [
+        "TujengeArchive"
+      ]
     }
   ]
 }
