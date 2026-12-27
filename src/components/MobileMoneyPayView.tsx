@@ -1,3 +1,4 @@
+import {monthAfter} from '../types/vicoba';
 import { getCurrentWeekWindow } from '../types/vicoba';
 import { useEffect, useState } from 'react';
 import {
@@ -89,10 +90,14 @@ const sharePrice=30000, socialFundPrice=0, sundayFineTsh=5000, weeklyBundlePrice
     null;
 
   const period=getCurrentWeekWindow();
- const nextPeriod=getCurrentWeekWindow(new Date(period.endMs+1));
  const [selectedMonth,selectMonth]=useState<number|null>(null);
- const canChoose=Date.now()>=nextPeriod.startMs;
- const savingsMonth=canChoose && selectedMonth===nextPeriod.startMs?selectedMonth:period.startMs;
+ const [savingsMonths,setMonths]=useState(1);
+ const choices=Array.from({length:12},(_,i)=>monthAfter(period.startMs,i));
+ const savingsMonth=selectedMonth!==null&&choices.includes(selectedMonth)?selectedMonth:period.startMs;
+ const monthName=(ms:number)=>new Date(ms+10800000).toLocaleDateString(t('en-GB','sw-TZ'),{month:'long',year:'numeric',timeZone:'UTC'});
+
+
+
  const [smsText, setSmsText] = useState('');
   const [category, setCategory] = useState<PaymentCategory>(
     preselectedCategory || 'weekly_contribution'
@@ -182,9 +187,9 @@ const sharesToCredit=0;
       setError(`Minimum payment amount is ${formatTsh(1000)}.`);
       return;
     }
-    if (category === 'weekly_contribution' && amountTsh < weeklyBundlePrice) {
+    if (category === 'weekly_contribution' && amountTsh < weeklyBundlePrice*savingsMonths) {
       setError(
-'Please save at least TSh 30,000.'
+t('Minimum for these months: ','Kiwango cha chini: ')+formatTsh(savingsMonths*30000)
       );
       return;
     }
@@ -216,7 +221,7 @@ const sharesToCredit=0;
         provider,
         phone: targetMember.maskedPhone,
         reference: finalRef,
-        weeklySplitMode, savingsMonth,
+        weeklySplitMode, savingsMonth, savingsMonths,
       });
 
       if ('pending' in res) {
@@ -275,9 +280,16 @@ const sharesToCredit=0;
           onSubmit={handlePaidSubmit}
           className="lg:col-span-7 space-y-5"
         >
-{category==='weekly_contribution' && <label className="block rounded-xl bg-[#165432] text-white p-4">{t('Savings month','Mwezi wa akiba')}
-<select className="block w-full rounded-lg bg-white text-black p-3 mt-2" value={savingsMonth} onChange={e=>selectMonth(Number(e.target.value))}>
-{(canChoose?[period,nextPeriod]:[period]).map(m=><option key={m.startMs} value={m.startMs}>{m.weekLabel} · {t('Due','Mwisho')} {m.sundayDateStr}</option>)}</select></label>}
+{category==='weekly_contribution' && <section className="rounded-xl bg-[#165432] text-white p-4 space-y-3">
+<div className="grid gap-3 sm:grid-cols-2">
+<label>{t('First savings month','Mwezi wa kwanza')}<select className="block w-full rounded-lg bg-white text-black p-3 mt-2" value={savingsMonth} onChange={e=>selectMonth(Number(e.target.value))}>
+{choices.map(ms=><option key={ms} value={ms}>{monthName(ms)}</option>)}</select></label>
+<label>{t('Months to cover','Idadi ya miezi')}<select className="block w-full rounded-lg bg-white text-black p-3 mt-2" value={savingsMonths} onChange={e=>{const n=Number(e.target.value);if(!smsText&&amountTsh===30000*savingsMonths)setAmountTsh(30000*n);setMonths(n)}}>
+{choices.map((_,i)=><option key={i} value={i+1}>{i+1} · {formatTsh((i+1)*30000)}</option>)}</select></label>
+</div>
+<p className="text-sm" aria-live="polite">{monthName(savingsMonth)}{savingsMonths>1?' – '+monthName(monthAfter(savingsMonth,savingsMonths-1)):''} · {t('Minimum','Kiwango cha chini')} {formatTsh(30000*savingsMonths)}</p>
+{amountTsh>=30000*savingsMonths?<p className="text-sm">{monthName(savingsMonth)} · {formatTsh(amountTsh-30000*(savingsMonths-1))}{savingsMonths>1&&<> + {formatTsh(30000)} × {savingsMonths-1} {t('remaining months','miezi iliyobaki')}</>}</p>:<p role="alert">{t('Reduce the number of months or check the amount.','Punguza miezi au hakiki kiasi.')}</p>}
+</section>}
 
           <div className="rounded-2xl border border-[#E5DEC9] bg-white p-5 sm:p-6 space-y-5 shadow-xs">
           {isAdmin && selectableMembers.length > 1 && (
@@ -354,7 +366,7 @@ const sharesToCredit=0;
                 type="button"
                 onClick={() => {
                   setCategory('weekly_contribution');
-                  if (!smsText) setAmountTsh(weeklyBundlePrice);
+                  if (!smsText) setAmountTsh(weeklyBundlePrice*savingsMonths);
                 }}
                 className={`min-h-[40px] rounded-lg px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                   category === 'weekly_contribution'

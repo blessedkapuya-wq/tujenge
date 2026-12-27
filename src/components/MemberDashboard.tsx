@@ -1,3 +1,4 @@
+import {monthCredit,monthAfter} from '../types/vicoba';
 import SavingsProgress from './SavingsProgress';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -92,9 +93,9 @@ const sharePrice=30000,socialFundPrice=0,weeklyMinTsh=30000,sundayFineTsh=5000;
     for (const p of payments) {
       if (p.status === 'reversed') continue;
       if (p.category !== 'weekly_contribution') continue;
-      const ms = p.contributionWeekStartMs ?? getTimestampMs(p.createdAt);
-      if (ms !== null && ms >= weekWindow.startMs && ms <= weekWindow.endMs) {
-        totals[p.memberId] = (totals[p.memberId] || 0) + Number(p.amountTsh || 0);
+      const credit=monthCredit(p,weekWindow.startMs);
+      if(credit>0){
+        totals[p.memberId] = (totals[p.memberId] || 0) + credit;
         if (totals[p.memberId] >= weeklyMinTsh) {
           paidIds.add(p.memberId);
         }
@@ -239,9 +240,9 @@ const sharePrice=30000,socialFundPrice=0,weeklyMinTsh=30000,sundayFineTsh=5000;
   const myPaidThisWeekTsh = payments.reduce((sum, p) => {
     if (p.memberId !== currentMember.id || p.status === 'reversed') return sum;
     if (p.category !== 'weekly_contribution') return sum;
-    const ms = p.contributionWeekStartMs ?? getTimestampMs(p.createdAt);
-    if (ms !== null && ms >= weekWindow.startMs && ms <= weekWindow.endMs) {
-      return sum + Number(p.amountTsh || 0);
+    const credit=monthCredit(p,weekWindow.startMs);
+      if(credit>0){
+        return sum + credit;
     }
     return sum;
   }, 0);
@@ -249,7 +250,7 @@ const sharePrice=30000,socialFundPrice=0,weeklyMinTsh=30000,sundayFineTsh=5000;
   const weeklyConfirmations = Object.entries(workspace)
     .filter(([key, payment]) => key.startsWith('weekly_confirmations/') &&
       payment.memberId === currentMember.id &&
-      (payment.contributionWeekStartMs ?? weekWindow.startMs) === weekWindow.startMs)
+      monthCredit(payment,weekWindow.startMs)>0)
     .map(([, payment]) => payment);
   const pendingWeekly = weeklyConfirmations.some((payment) => payment.status !== 'returned');
   const correction = weeklyConfirmations.find((payment) => payment.status === 'returned');

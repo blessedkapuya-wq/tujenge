@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {api,refresh,currentRecords,subscribe} from '../lib/session';
 import {useLang} from '../lib/i18n';
-import {formatTsh,getTimestampMs,getCurrentWeekWindow,type MemberLedger,type MobilePayment} from '../types/vicoba';
+import {monthCredit,formatTsh,getTimestampMs,getCurrentWeekWindow,type MemberLedger,type MobilePayment} from '../types/vicoba';
 
 const east=10800000;
 const target=360000;
@@ -10,9 +10,9 @@ export function savingsYear(year:number,member:MemberLedger,payments:MobilePayme
  const pending=Object.entries(records).filter(([key,p])=>key.startsWith('weekly_confirmations/')&&p.memberId===member.id);
  return Array.from({length:12},(_,i)=>{
   const start=Date.UTC(year,i,1)-east,next=Date.UTC(year,i+1,1)-east,cutoff=Date.UTC(year,i+1,8)-east;
-  const total=entries.filter(p=>p.contributionWeekStartMs===start).reduce((n,p)=>n+Number(p.amountTsh),0);
-  const waiting=pending.some(([,p])=>p.contributionWeekStartMs===start&&p.status==='pending');
-  const returned=pending.some(([,p])=>p.contributionWeekStartMs===start&&p.status==='returned');
+  const total=entries.reduce((n,p)=>n+monthCredit(p,start),0);
+  const waiting=pending.some(([,p])=>monthCredit(p,start)>0&&p.status==='pending');
+  const returned=pending.some(([,p])=>monthCredit(p,start)>0&&p.status==='returned');
   const state=total>=30000?'paid':waiting?'pending':now<start?'future':(getTimestampMs(member.joinedAt)||0)>=next?'prior':now>=cutoff?'late':returned?'returned':'due';
   return {start,month:new Date(start+east).toISOString().slice(0,7),due:new Date(cutoff).toISOString().slice(0,10),total,state};
  });

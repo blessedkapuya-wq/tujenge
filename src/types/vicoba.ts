@@ -126,6 +126,7 @@ export interface MobilePayment {
   reference: string;
   status: 'confirmed' | 'adjusted' | 'reversed';
   contributionWeekStartMs?: number;
+  savingsMonths?: number;
   adjustedFromAmountTsh?: number;
   adjustmentReason?: string;
   adjustedByUid?: string;
@@ -324,4 +325,20 @@ export function getTimestampMs(ts: unknown): number | null {
     return (ts as { toDate: () => Date }).toDate().getTime();
   }
   return null;
+}
+
+// A single verified receipt is counted once in the ledger, apportioned by month in reports.
+export function monthAfter(start:number,index:number){
+ const d=new Date(start+10800000);
+ return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+index,1)-10800000;
+}
+export function monthCredit(p:{contributionWeekStartMs?:number;savingsMonths?:number;amountTsh?:number;status?:string},start:number){
+ const first=p.contributionWeekStartMs;
+ if(first==null||p.status==='reversed'||start<first)return 0;
+ const count=p.savingsMonths??1;
+ const a=new Date(first+10800000),b=new Date(start+10800000);
+ const n=(b.getUTCFullYear()-a.getUTCFullYear())*12+b.getUTCMonth()-a.getUTCMonth();
+ if(n<0||n>=count||monthAfter(first,n)!==start)return 0;
+ const amount=Number(p.amountTsh||0);
+ return Math.max(0,Math.min(30000,amount-30000*n))+(n===0?Math.max(0,amount-count*30000):0);
 }

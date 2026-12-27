@@ -1,3 +1,4 @@
+import {monthCredit,monthAfter} from '../types/vicoba';
 import SavingsAdmin from './SavingsAdmin';
 import {api,refresh,currentRecords,subscribe} from '../lib/session';
 import { useMemo, useState, useEffect } from 'react';
@@ -181,9 +182,9 @@ const weekWindow=getCurrentWeekWindow(), sundayMinTsh=30000,sundayFineTsh=5000;
     for (const p of payments) {
       if (p.status === 'reversed') continue;
       if (p.category !== 'weekly_contribution') continue;
-const ms=p.contributionWeekStartMs??getTimestampMs(p.createdAt);
-      if (ms !== null && ms >= weekWindow.startMs && ms <= weekWindow.endMs) {
-        weeklyByMember[p.memberId] = (weeklyByMember[p.memberId] || 0) + Number(p.amountTsh || 0);
+const credit=monthCredit(p,weekWindow.startMs);
+      if(credit>0){
+        weeklyByMember[p.memberId] = (weeklyByMember[p.memberId] || 0) + credit;
       }
     }
     const rows = members.map((m) => {

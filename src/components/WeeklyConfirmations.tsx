@@ -40,7 +40,7 @@ export default function WeeklyConfirmations({ canVerify }: { canVerify: boolean 
       <ul className="mt-2 divide-y divide-[#E5DEC9]">
         {pending.map(([key, payment]) => (
           <li key={key} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
-            <span>{payment.memberName} · {payment.monthlySavings && new Date(payment.contributionWeekStartMs+10800000).toISOString().slice(0,7)} · {formatTsh(payment.amountTsh)} · {payment.provider} · {payment.reference}</span>
+            <span>{payment.memberName} · {payment.monthlySavings && new Date(payment.contributionWeekStartMs+10800000).toISOString().slice(0,7)} · {payment.savingsMonths>1&&<b>{payment.savingsMonths} {t("months","miezi")} · {formatTsh(payment.amountTsh-30000*(payment.savingsMonths-1))} {t("first month","mwezi wa kwanza")} + {formatTsh(30000)} × {payment.savingsMonths-1} · </b>}{formatTsh(payment.amountTsh)} · {payment.provider} · {payment.reference}</span>
             {payment.status === 'returned' ? (
               <p className="w-full text-amber-800">{t('Correction needed', 'Inahitaji marekebisho')} · {payment.reason}</p>
             ) : canVerify && (

@@ -1,3 +1,4 @@
+import {monthCredit,monthAfter} from '../types/vicoba';
 import {createOperations} from './operations';
 import {getCurrentWeekWindow,normalizeTzPhone,MOBILE_NETWORKS} from '../types/vicoba';
 import {createLedgerDatabase,initializeLedger,type LedgerContext} from './ledger-storage';
@@ -89,9 +90,9 @@ function overdue(records:any,now=Date.now()){
    if(Date.UTC(2027,month+1,8)-10800000>now)break;
    const label=new Date(start+10800000).toISOString().slice(0,7),key='_monthly/'+member.id+'-'+label;
    if(records[key]||Number(member.joinedAt?.__timestamp||0)>=next)continue;
-   const matches=(p:any)=>p.memberId===member.id&&p.contributionWeekStartMs===start;
+   const matches=(p:any)=>p.memberId===member.id&&monthCredit(p,start)>0;
    if(pending.some(p=>matches(p)&&p.status==='pending'))continue;
-   const paid=payments.filter(p=>matches(p)&&p.monthlySavings&&p.status!=='reversed').reduce((s,p)=>s+p.amountTsh,0);
+   const paid=payments.filter(p=>matches(p)&&p.monthlySavings&&p.status!=='reversed').reduce((s,p)=>s+monthCredit(p,start),0);
    if(paid<30000)due.push({member,key,label});
   }
  }
@@ -142,16 +143,24 @@ requireValue(['weekly_contribution','loan_repayment','fine'].includes(p.category
    if(p.category==='weekly_contribution'){
 requireValue(p.member?.status==='active','An active membership is required.');
  requireValue(Date.now()>=Date.UTC(2027,0,1)-10800000,'Monthly savings open on 1 January 2027.');
- const period=getCurrentWeekWindow(), next=getCurrentWeekWindow(new Date(period.endMs+1));
+ const period=getCurrentWeekWindow();
  const month=p.savingsMonth??period.startMs;
- requireValue(month===period.startMs||(month===next.startMs&&Date.now()>=next.startMs),'Refresh and choose an open savings month.');
- requireValue(p.amountTsh>=30000,'Minimum monthly savings: TSh 30,000.');
+ const count=amount(p.savingsMonths??1,1,12);
+ requireValue(Array.from({length:12},(_,i)=>monthAfter(period.startMs,i)).includes(month),'Choose an available start month.');
+ requireValue(p.amountTsh>=30000*count,'Each selected month requires at least TSh 30,000.');
+ if(count>1){
+  const deposits=[...rows(store.records,'payments'),...rows(store.records,'weekly_confirmations')];
+  for(let i=0;i<count;i++){
+   const start=monthAfter(existing?.contributionWeekStartMs??month,i);
+   requireValue(!deposits.some(d=>d.memberId===p.member.id&&d.status!=='returned'&&d.monthlySavings&&monthCredit(d,start)>0),'A selected month already has a payment. Choose another range or use one month for extra savings.');
+  }
+ }
     requireValue(p.weeklySplitMode===undefined||['extra_to_hisa','multi_week'].includes(p.weeklySplitMode),'Invalid contribution split.');
     requireValue(!store.records['payments/ref-'+reference],'This transaction reference was already recorded.');
     store.records[pendingPath]={
      memberId:p.member.id, memberNumber:p.member.memberNumber, memberName:p.member.fullName,
      amountTsh:p.amountTsh, provider:p.provider, reference, weeklySplitMode:p.weeklySplitMode||'extra_to_hisa',
-status:'pending', monthlySavings:existing?!!existing.monthlySavings:true, contributionWeekStartMs:existing?.contributionWeekStartMs??month
+status:'pending', savingsMonths:count, monthlySavings:existing?!!existing.monthlySavings:true, contributionWeekStartMs:existing?.contributionWeekStartMs??month
     };
     return {pending:true,reference};
    }
@@ -174,7 +183,7 @@ status:'pending', monthlySavings:existing?!!existing.monthlySavings:true, contri
 reference:pending.reference, weeklySplitMode:pending.weeklySplitMode,monthlySavings:!!pending.monthlySavings
    });
    const payment=store.records['payments/ref-'+pending.reference];
-payment.verifiedBy=user.id;payment.monthlySavings=!!pending.monthlySavings;
+payment.verifiedBy=user.id;payment.savingsMonths=pending.savingsMonths??1;payment.monthlySavings=!!pending.monthlySavings;
    payment.contributionWeekStartMs=pending.contributionWeekStartMs??getCurrentWeekWindow().startMs;
    delete store.records['weekly_confirmations/'+pending.id];
    return result;
