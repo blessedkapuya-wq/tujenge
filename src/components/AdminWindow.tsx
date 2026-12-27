@@ -1,5 +1,5 @@
-import {api} from '../lib/session';
-import { useMemo, useState } from 'react';
+import {api,refresh,currentRecords,subscribe} from '../lib/session';
+import { useMemo, useState, useEffect } from 'react';
 import {
   AlertCircle,
   BellRing,
@@ -94,12 +94,22 @@ export default function AdminWindow({
   onRecordPaymentForMember,
 }: AdminWindowProps) {
   const { t } = useLang();
+ const [allRecords,setAllRecords]=useState(currentRecords);
+ useEffect(()=>subscribe(()=>setAllRecords(currentRecords())),[]);
+ const invites=Object.entries(allRecords).filter(([key])=>key.startsWith('_invites/'));
+ const [currentInvite,setCurrentInvite]=useState('');
+ async function revoke(id:string){
+  if(!window.confirm(t('Revoke this unused invitation?','Futa mwaliko huu ambao haujatumika?')))return;
+  setInviteError('');
+  try{await api('/api/invite',{revoke:id});if(currentInvite===id)setPersonalLink('');await refresh()}
+  catch(e){setInviteError(e instanceof Error?e.message:'Try again')}
+ }
  const [personalLink,setPersonalLink]=useState('');
  const [creating,setCreating]=useState(false);
  const [inviteError,setInviteError]=useState('');
  async function createInvite(){
   setCreating(true);setInviteError('');setPersonalLink('');setCopiedLink(false);
-  try{const data=await api('/api/invite',{});setPersonalLink(window.location.origin+'/#invite='+data.token)}
+  try{const data=await api('/api/invite',{});setCurrentInvite(data.id);setPersonalLink(window.location.origin+'/#invite='+data.token);await refresh()}
   catch(e){setInviteError(e instanceof Error?e.message:'Try again')}
   finally{setCreating(false)}
  }
@@ -555,7 +565,7 @@ const ms=p.contributionWeekStartMs??getTimestampMs(p.createdAt);
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
 <button type="button" disabled={creating} onClick={createInvite} className="rounded-xl bg-[#165432] text-white px-4 py-3 text-sm">{t('Create single-use invite','Tengeneza mwaliko wa matumizi moja')}</button>
 {inviteError&&<p role="alert">{inviteError}</p>}
-{personalLink&&<div className="space-y-2 max-w-xs">
+{personalLink&&allRecords['_invites/'+currentInvite]&&<div className="space-y-2 max-w-xs">
 <p className="text-xs">{t('Send to one person only. The first registration uses this link.','Tuma kwa mtu mmoja tu. Kiungo kitatumika mara moja.')}</p>
 <input className="w-full border p-2 rounded-lg" readOnly value={personalLink} onFocus={e=>e.target.select()}/>
 <button type="button" className="underline" onClick={handleCopyInvite}>{copiedLink?t('Copied','Imenakiliwa'):t('Copy invitation','Nakili mwaliko')}</button></div>}
@@ -565,6 +575,12 @@ const ms=p.contributionWeekStartMs??getTimestampMs(p.createdAt);
 
 <div className="rounded-2xl bg-[#165432] text-white p-6">{t("Total member savings","Jumla ya akiba")}<p className="text-3xl font-bold">{formatTsh(totalMemberHisaTsh)}</p></div>
 
+      {!!invites.length&&<details className="bg-white border rounded-xl p-4">
+       <summary className="cursor-pointer font-semibold">{t('Unused invitations','Mialiko ambayo haijatumika')} ({invites.length})</summary>
+       {invites.map(([key,v])=><div key={key} className="flex items-center justify-between border-t mt-3 pt-3 text-sm">
+       <span>#{key.slice(-6)} · {v.created?new Date(v.created).toLocaleString('en-GB',{timeZone:'Africa/Dar_es_Salaam'}):t('Earlier link','Kiungo cha awali')} {key.endsWith(currentInvite)?t('· Current','· Mpya'):''}</span>
+       <button className="text-red-800 underline p-2" onClick={()=>revoke(key.slice(9))}>{t('Revoke','Futa')}</button></div>)}
+      </details>}
       {/* Sunday Roll-Call & Auto-Fine Tracker */}
       <section className="rounded-2xl border border-[#E5DEC9] bg-white overflow-hidden shadow-xs">
         <div className="px-5 py-4 border-b border-[#EFEAE0] flex flex-col lg:flex-row lg:items-center justify-between gap-3">

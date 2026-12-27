@@ -1,0 +1,68 @@
+import {useEffect,useState} from 'react';
+import {currentRecords,subscribe} from '../lib/session';
+import {useLang} from '../lib/i18n';
+import {formatTsh,getTimestampMs,getCurrentWeekWindow,type MemberLedger,type MobilePayment} from '../types/vicoba';
+
+const east=10800000;
+const target=360000;
+export function savingsYear(year:number,member:MemberLedger,payments:MobilePayment[],records:Record<string,any>,now:number){
+ const entries=payments.filter(p=>p.memberId===member.id&&p.category==='weekly_contribution'&&p.status!=='reversed');
+ const pending=Object.entries(records).filter(([key,p])=>key.startsWith('weekly_confirmations/')&&p.memberId===member.id);
+ return Array.from({length:12},(_,i)=>{
+  const start=Date.UTC(year,i,1)-east,next=Date.UTC(year,i+1,1)-east,cutoff=Date.UTC(year,i+1,8)-east;
+  const total=entries.filter(p=>p.contributionWeekStartMs===start).reduce((n,p)=>n+Number(p.amountTsh),0);
+  const waiting=pending.some(([,p])=>p.contributionWeekStartMs===start&&p.status==='pending');
+  const returned=pending.some(([,p])=>p.contributionWeekStartMs===start&&p.status==='returned');
+  const state=total>=30000?'paid':waiting?'pending':now<start?'future':(getTimestampMs(member.joinedAt)||0)>=next?'prior':now>=cutoff?'late':returned?'returned':'due';
+  return {start,month:new Date(start+east).toISOString().slice(0,7),due:new Date(cutoff).toISOString().slice(0,10),total,state};
+ });
+}
+
+export default function SavingsProgress({member,payments,compact=false}:{member:MemberLedger;payments:MobilePayment[];compact?:boolean}){
+ const {t}=useLang();
+ const [records,setRecords]=useState(currentRecords);
+ useEffect(()=>subscribe(()=>setRecords(currentRecords())),[]);
+ const now=Date.now(),local=new Date(now+east),year=Math.max(2027,local.getUTCFullYear());
+ const period=getCurrentWeekWindow(new Date(now));
+ const [selection,select]=useState(period.weekLabel.slice(0,4)+'-'+Math.floor((Number(period.weekLabel.slice(5))-1)/3));
+ const [y,q]=selection.split('-').map(Number);
+ const annual=savingsYear(year,member,payments,records,now);
+ const saved=annual.reduce((sum,m)=>sum+m.total,0);
+ const rows=savingsYear(y,member,payments,records,now).slice(q*3,q*3+3);
+ const active=savingsYear(Number(period.weekLabel.slice(0,4)),member,payments,records,now).find(m=>m.start===period.startMs)!;
+ const labels:Record<string,string>={paid:t('Verified','Imethibitishwa'),pending:t('Under review','Inakaguliwa'),due:t('Due','Inasubiri malipo'),late:t('Overdue','Imechelewa'),future:t('Upcoming','Inakuja'),prior:t('Before joining','Kabla ya kujiunga'),returned:t('Correction needed','Rekebisha')};
+ const tone=(s:string)=>s==='paid'?'bg-green-100 text-green-900':s==='late'||s==='returned'?'bg-red-100 text-red-900':s==='due'||s==='pending'?'bg-yellow-100 text-yellow-900':'bg-stone-100 text-stone-600';
+ const title=member.memberNumber+' · Q'+(q+1)+' '+y;
+ const subtotal=rows.reduce((s,m)=>s+m.total,0);
+ const missed=[...(year>2027?savingsYear(year-1,member,payments,records,now):[]),...annual].filter(m=>m.state==='late');
+ const notice=missed.length?<p className="rounded-xl bg-red-100 text-red-900 p-3 text-sm">{t('Missed savings deadlines','Miezi ambayo malipo yalichelewa')} · {missed.map(m=>m.month).join(', ')}</p>:null;
+ const reminder=['due','returned','pending'].includes(active.state)?<div role="status" className={'rounded-xl p-4 text-sm '+tone(active.state)}>
+ <b>{active.month} · {labels[active.state]}</b> · {active.state==='pending'?t('Awaiting treasurer review. No need to resubmit.','Subiri uthibitisho wa mweka hazina. Usitume tena.'):t('Save at least TSh 30,000 by ','Weka angalau TSh 30,000 ifikapo ')+active.due+' · '+t('Late fine','Faini')+' TSh 5,000'}</div>:null;
+ if(compact)return <>{notice}{reminder}</>;
+ function download(){
+  const table=[['Tujenge Hub',title],['Month / Mwezi','Deadline / Mwisho','Verified savings (TZS)','Status'],...rows.map(m=>[m.month,m.due,m.total,labels[m.state]]),['Total / Jumla','',subtotal,'']];
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+table.map(r=>r.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  a.download='Tujenge-'+member.memberNumber+'-'+y+'-Q'+(q+1)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+ }
+ return <section className="space-y-3">
+ {notice}{reminder}
+ <div className="rounded-2xl bg-white border p-5 space-y-3">
+ <h2 className="font-bold">{year} · {t('Annual savings goal','Lengo la akiba ya mwaka')}</h2>
+ <p>{formatTsh(saved)} / {formatTsh(target)} · {Math.floor(saved*100/target)}%</p>
+ <progress className="w-full accent-green-800" max={target} value={Math.min(saved,target)}/>
+ <p className="text-sm">{saved>=target?t('Goal reached','Umefikia lengo'):t('Remaining','Imebaki')+' · '+formatTsh(target-saved)}</p>
+ </div>
+ <div id="quarterly-savings" className="rounded-2xl bg-white border p-5 space-y-4">
+ <style>{'@media print {body * {visibility:hidden} #quarterly-savings,#quarterly-savings * {visibility:visible} #quarterly-savings {position:absolute;inset:0 auto auto 0;width:100%;border:none} #quarterly-savings button,#quarterly-savings select {display:none}}'}</style>
+ <h2 className="font-bold">Tujenge Hub · {t('Quarterly savings statement','Taarifa ya akiba ya robo mwaka')}</h2>
+ <p>{member.fullName} · {title}</p>
+ <select aria-label={t('Quarter','Robo mwaka')} className="border rounded-lg p-2" value={selection} onChange={e=>select(e.target.value)}>
+ {Array.from({length:(year-2027+1)*4},(_,i)=><option key={i} value={(2027+Math.floor(i/4))+'-'+i%4}>Q{i%4+1} · {2027+Math.floor(i/4)}</option>)}</select>
+ {rows.map(m=><div className="border-t pt-3 flex flex-wrap items-center justify-between gap-2 text-sm" key={m.month}>
+ <div><b>{m.month}</b><p>{t('Deadline','Mwisho')} · {m.due}</p></div>
+ <span className={'rounded-full px-3 py-1 '+tone(m.state)}>{labels[m.state]}</span><b>{formatTsh(m.total)}</b></div>)}
+ <p className="font-bold">{t('Verified savings','Akiba iliyothibitishwa')} · {formatTsh(subtotal)}</p>
+ <div className="flex gap-3 flex-wrap"><button onClick={download} className="bg-[#165432] text-white rounded-lg p-3">{t('Download CSV','Pakua CSV')}</button>
+ <button className="border rounded-lg p-3" onClick={()=>window.print()}>{t('Print / Save PDF','Chapisha / Hifadhi PDF')}</button></div>
+ </div></section>
+}

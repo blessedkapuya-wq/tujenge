@@ -187,9 +187,18 @@ const application = {
    const user=await actor(request,env);
    if(url.pathname==='/api/invite'&&write){
     requireValue(user?.role==='admin','Admin permission required.',403);
+    if(body.revoke){
+     const inviteId=string(body.revoke,64);
+     await mutate(env,async store=>{
+      const key='_invites/'+inviteId;
+      requireValue(store.records[key]?.active,'Invitation already used or revoked.',409);
+      delete store.records[key];
+     });
+     return json({revoked:true});
+    }
     const token=random(),key='_invites/'+await digest(token);
-    await mutate(env,async store=>{store.records[key]={active:true};});
-    return json({token});
+    await mutate(env,async store=>{store.records[key]={active:true,created:Date.now()};});
+    return json({token,id:key.slice(9)});
    }
    if(url.pathname==='/api/health')return json({ok:true,auth:'cloudflare-session',database:'sqlite'});
    if(url.pathname==='/api/workspace'&&!write){
@@ -204,6 +213,7 @@ let store=await state(env);if(user&&overdue(store.records).length){await settle(
      if(parts.length!==2)continue;
      const [collection]=parts;
  if(collection==='documents'&&data.category==='Policy'&&/loan|mkopo|mikopo|weekly|wiki|sunday|jumapili|hisa|jamii/i.test(data.title))continue;
+     if(collection==='_invites'&&user?.role==='admin'&&data.active)visible[path]={created:data.created||0};
      if(collection==='groups'){
       const group=canViewLedger?data:Object.fromEntries(publicGroupFields.map(field=>[field,data[field]]));
 visible[path]={...group,memberCount,name:'Tujenge Hub',sharePriceTsh:30000,socialFundTsh:0,sundayFineTsh:5000};

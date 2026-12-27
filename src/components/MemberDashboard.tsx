@@ -1,3 +1,4 @@
+import SavingsProgress from './SavingsProgress';
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -336,6 +337,7 @@ const sharePrice=30000,socialFundPrice=0,weeklyMinTsh=30000,sundayFineTsh=5000;
 
 <div className="rounded-2xl bg-[#165432] text-white p-6"><p>{t("My savings","Akiba yangu")}</p><strong className="text-3xl">{formatTsh(currentMember.totalSavedTsh)}</strong></div>
 
+      <SavingsProgress member={currentMember} payments={payments}/>
       {/* Unpaid Fine Banner (if applicable) */}
       {(currentMember.unpaidFineTsh || 0) > 0 && (
         <div className="rounded-2xl border border-amber-300 bg-[#FEF3DC] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
